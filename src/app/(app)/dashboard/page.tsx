@@ -6,7 +6,7 @@ import { getDashboard } from "@/modules/dashboard/queries";
 import { formatRupiah } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { PageHeader } from "@/components/shared/page-header";
-import { StatCard } from "@/components/shared/stat-card";
+import { Delta, StatCard } from "@/components/shared/stat-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Forbidden } from "@/components/shared/forbidden";
 import { SalesTrendChart } from "@/components/shared/sales-trend-chart";
@@ -38,21 +38,24 @@ export default async function DashboardPage() {
       <PageHeader title="Dasbor" description={`Ringkasan hari ini di ${d.outletName}, ${formatDateTime(new Date(), d.timezone)}`} />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Penjualan bersih" value={formatRupiah(d.kpi.netSales)} hint="Setelah diskon dan refund, tanpa pajak" icon={BanknoteIcon} />
-        <StatCard label="Transaksi" value={String(d.kpi.transactions)} hint="Hari ini" icon={ReceiptIcon} />
-        <StatCard label="Laba kotor" value={formatRupiah(d.kpi.grossProfit)} hint="Penjualan bersih dikurangi HPP" icon={TrendingUpIcon} />
-        <StatCard label="Rata-rata per transaksi" value={formatRupiah(d.kpi.averageBasket)} icon={ShoppingBasketIcon} />
+        <StatCard label="Pendapatan hari ini" value={formatRupiah(d.kpi.revenue)} hint="Setelah diskon dan refund, tanpa pajak" icon={BanknoteIcon} delta={{ pct: d.vsYesterday.revenue, label: "vs kemarin" }} />
+        <StatCard label="Transaksi" value={String(d.kpi.transactions)} icon={ReceiptIcon} delta={{ pct: d.vsYesterday.transactions, label: "vs kemarin" }} />
+        <StatCard label="Laba kotor" value={formatRupiah(d.kpi.grossProfit)} hint="Pendapatan dikurangi HPP" icon={TrendingUpIcon} delta={{ pct: d.vsYesterday.grossProfit, label: "vs kemarin" }} />
+        <StatCard label="Rata-rata per transaksi" value={formatRupiah(d.kpi.averageBasket)} icon={ShoppingBasketIcon} delta={{ pct: d.vsYesterday.averageBasket, label: "vs kemarin" }} />
       </div>
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
             <CardTitle>Tren penjualan 7 hari</CardTitle>
-            <CardDescription>Total {formatRupiah(d.trendTotal)}</CardDescription>
+            <CardDescription className="flex flex-wrap items-center gap-x-2">
+              <span>Penjualan bersih {formatRupiah(d.week.netSales)}</span>
+              <Delta pct={d.week.change} label={`vs 7 hari sebelumnya (${formatRupiah(d.week.previous)})`} />
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {noSales ? (
-              <EmptyState icon={TrendingUpIcon} title="Belum ada penjualan" description="Grafik akan terisi setelah transaksi pertama dibuat di halaman Kasir (Fase 2)." />
+              <EmptyState icon={TrendingUpIcon} title="Belum ada penjualan" description="Grafik akan terisi setelah transaksi pertama dibuat di halaman Kasir." />
             ) : (
               <SalesTrendChart data={d.trend} />
             )}

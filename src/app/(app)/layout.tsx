@@ -7,6 +7,13 @@ import { MobileNav } from "@/components/layout/mobile-nav";
 import { OutletSwitcher } from "@/components/layout/outlet-switcher";
 import { UserMenu } from "@/components/layout/user-menu";
 import { Badge } from "@/components/ui/badge";
+import { NotificationBell } from "@/components/layout/notification-bell";
+import { getNotifications } from "@/modules/notifications/queries";
+import type { AppContext } from "@/lib/session";
+
+async function Notifications({ ctx }: { ctx: AppContext }) {
+  return <NotificationBell notices={await getNotifications(ctx)} />;
+}
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   // Session, tenant and permissions are read per request, so the shell streams in.
@@ -43,7 +50,8 @@ async function AppShell({ children }: { children: React.ReactNode }) {
           <MobileNav permissions={permissions} />
           <OutletSwitcher outlets={ctx.outlets} activeId={ctx.activeOutletId} />
           {ctx.isDemo && <Badge variant="warning">Data Demo</Badge>}
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <Suspense fallback={null}><Notifications ctx={ctx} /></Suspense>
             <UserMenu name={ctx.userName} email={ctx.email} roleName={ctx.roleName} />
           </div>
         </header>

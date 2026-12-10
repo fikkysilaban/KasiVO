@@ -91,3 +91,21 @@ export async function removeProductImageAction(_prev: ActionState, formData: For
     return toActionError(err);
   }
 }
+
+export type ImportActionState = { ok: boolean; message?: string; created?: number; updated?: number; errors?: { row: number; message: string }[] };
+
+export async function importProductsAction(formData: FormData): Promise<ImportActionState> {
+  try {
+    const ctx = await requirePermission("product.manage");
+    const file = formData.get("file");
+    if (!(file instanceof File) || file.size === 0) return { ok: false, message: "Pilih file .xlsx atau .csv terlebih dahulu" };
+    const { importProducts } = await import("./transfer");
+    const r = await importProducts(ctx, file);
+    if (r.errors.length) return { ok: false, message: "Tidak ada produk yang diimpor. Perbaiki baris berikut lalu unggah ulang.", errors: r.errors };
+    revalidatePath("/products");
+    return { ok: true, message: `Impor selesai: ${r.created} produk baru, ${r.updated} produk diperbarui`, created: r.created, updated: r.updated };
+  } catch (err) {
+    const e = toActionError(err);
+    return { ok: false, message: e?.message };
+  }
+}

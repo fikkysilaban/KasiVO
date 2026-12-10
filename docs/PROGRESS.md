@@ -37,7 +37,7 @@ SRS v0.1 (approved 2026-12-10): https://claude.ai/artifact/QLp1gRvW5HF99cy4UrgjY
 - 2026-12-10: Better Auth replaces Auth.js (SRS Q1).
 - 2026-12-10: Q2–Q8 take the SRS recommended answers (online-only MVP, tax off by default, no restaurant module in v1, pilot-first, no negative stock by default, browser printing, optional cash rounding).
 
-## Phase 2: Core POS — ready for review (2026-12-10)
+## Phase 2: Core POS — approved (2026-12-10)
 Order: products → inventory → POS checkout → receipts → transactions/refunds → shifts → product images.
 
 ### Done
@@ -97,3 +97,35 @@ Order: products → inventory → POS checkout → receipts → transactions/ref
 - Right after saving a form, a tab click can occasionally be ignored while the page refreshes; clicking again works.
 - Product images: Blob store "gambar-produk" (public) connected to kasi-vo on 2026-12-10; upload confirmed working by the owner.
 
+
+## Phase 3: Business management — ready for review (2026-12-10)
+
+### Done
+- Customers (BIZ-01): CRUD, search, soft delete; pick or quick-create a customer in the POS; name on receipt.
+- Pay later / receivables (BIZ-02): "Bayar nanti (kasbon)" in the POS (needs a customer), partial down payment,
+  PAID/PARTIAL/UNPAID status, `/receivables` with ageing filter, settlements recorded in the current shift
+  (`SalePayment.shiftId` drives expected cash). Void blocked after settlements; refund needs a fully paid sale.
+- Suppliers + purchase orders (BIZ-03): draft/order/cancel/close, partial receipts that add stock via
+  PURCHASE_RECEIVE movements and update weighted average cost, printable PO.
+- Employees (BIZ-05): phone, profile, supervisor PIN (hashed, weak PINs rejected, 5 failures/15 min lock);
+  discounts above the cashier limit need a supervisor PIN, stored as `Sale.discountApprovedById`.
+- Operating expenses (BIZ-04): categories (8 defaults), photo of the receipt in Vercel Blob, monthly totals.
+- Reports (REP-01..08): summary, trend, products, categories, payment methods, cashiers, shifts, stock, expenses
+  and net profit; filters by period/outlet/grouping; export to Excel and PDF (audited).
+- Dashboard comparison (DASH-07): today vs yesterday on every KPI, 7 days vs previous 7 days on the trend card.
+- Notifications (SYS-04): header bell with stock out/low, receivables older than 30 days, late POs. Computed live.
+- Product import/export (PROD-11): Excel template with help sheet, .xlsx/.csv (comma or semicolon) upload,
+  every row validated first (one bad row imports nothing), existing SKU updates prices with price history,
+  new rows create simple products with categories and initial stock. Export all products to .xlsx.
+
+### Tests
+- vitest 95 passed (unit + integration incl. customers, receivables, purchasing, employees, expenses, reports, transfer).
+- Playwright 10 passed (adds receivables, purchasing, employees, expenses, import/export specs).
+
+### Known limitations (Phase 3)
+- Cash expenses are not taken out of the shift drawer's expected cash.
+- Expense photos live in the public Blob store, protected only by an unguessable URL.
+- Import creates simple products only (variant products via the form); updates touch prices/barcode, not names.
+  Validation is all-or-nothing, but writes after validation are per product, not one transaction.
+- Notifications are in-app only (no email/WhatsApp yet).
+- `npm audit` warns about transitive deps of exceljs (unzipper/uuid/glob); no fix released upstream.

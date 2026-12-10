@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { PackageIcon, PlusIcon, SearchIcon, TagsIcon } from "lucide-react";
+import {
+  DownloadIcon,
+  PackageIcon,
+  PlusIcon,
+  SearchIcon,
+  TagsIcon,
+  UploadIcon,
+} from "lucide-react";
 import { requireContext, can } from "@/lib/session";
 import { listCategories, listProducts, type ProductFilter } from "@/modules/catalog/queries";
 import { formatRupiah } from "@/lib/money";
@@ -72,20 +79,32 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         title="Produk"
         description={`${total} produk. Stok yang tampil adalah stok outlet ${outletName ?? "aktif"}.`}
         actions={
-          canManage && (
-            <>
-              <Button variant="outline" asChild>
-                <Link href="/products/categories">
-                  <TagsIcon /> Kategori
-                </Link>
-              </Button>
-              <Button asChild>
-                <Link href="/products/new">
-                  <PlusIcon /> Tambah produk
-                </Link>
-              </Button>
-            </>
-          )
+          <>
+            <Button variant="outline" asChild>
+              <a href="/products/export" download>
+                <DownloadIcon /> Ekspor
+              </a>
+            </Button>
+            {canManage && (
+              <>
+                <Button variant="outline" asChild>
+                  <Link href="/products/import">
+                    <UploadIcon /> Impor
+                  </Link>
+                </Button>
+                <Button variant="outline" asChild>
+                  <Link href="/products/categories">
+                    <TagsIcon /> Kategori
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/products/new">
+                    <PlusIcon /> Tambah produk
+                  </Link>
+                </Button>
+              </>
+            )}
+          </>
         }
       />
 

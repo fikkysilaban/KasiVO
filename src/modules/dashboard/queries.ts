@@ -3,6 +3,17 @@ import { tenantDb } from "@/lib/tenant-db";
 import { money, sum } from "@/lib/money";
 import { businessDate } from "@/lib/time";
 import type { AppContext } from "@/lib/session";
+import { salesSummary } from "@/modules/reports/queries";
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const shift = (d: Date, days: number) => new Date(d.getTime() + days * 86_400_000);
+
+/** Percentage change vs the previous period; null when there is nothing to compare with. */
+function change(cur: string | number, prev: string | number) {
+  const c = money(cur), p = money(prev);
+  if (p.isZero()) return c.isZero() ? "0.0" : null;
+  return c.minus(p).dividedBy(p.abs()).times(100).toFixed(1);
+}
 
 const SOLD = ["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED"] as const;
 
@@ -17,13 +28,12 @@ export async function getDashboard(ctx: AppContext, days = 7) {
   const from = new Date(today);
   from.setUTCDate(from.getUTCDate() - (days - 1));
 
-  const [todayAgg, refundsToday, trendRows, topRows, lowStock, recent] = await Promise.all([
-    db.sale.aggregate({
-      where: { outletId: outlet.id, businessDate: today, status: { in: [...SOLD] } },
-      _sum: { total: true, taxAmount: true, serviceCharge: true, totalCost: true },
-      _count: { _all: true },
-    }),
-    db.refund.aggregate({ where: { outletId: outlet.id, businessDate: today }, _sum: { amount: true } }),
+  const one = (d: Date) => ({ from: iso(d), to: iso(d), outletIds: [outlet.id] });
+  const [todayS, yesterdayS, weekS, prevWeekS, trendRows, topRows, lowStock, recent] = await Promise.all([
+    salesSummary(ctx, one(today)),
+    salesSummary(ctx, one(shift(today, -1))),
+    salesSummary(ctx, { from: iso(from), to: iso(today), outletIds: [outlet.id] }),
+    salesSummary(ctx, { from: iso(shift(from, -days)), to: iso(shift(from, -1)), outletIds: [outlet.id] }),
     db.sale.groupBy({
       by: ["businessDate"],
       where: { outletId: outlet.id, businessDate: { gte: from, lte: today }, status: { in: [...SOLD] } },
@@ -48,12 +58,6 @@ export async function getDashboard(ctx: AppContext, days = 7) {
     }),
   ]);
 
-  const grossSales = money(todayAgg._sum.total ?? 0);
-  const tax = money(todayAgg._sum.taxAmount ?? 0).plus(money(todayAgg._sum.serviceCharge ?? 0));
-  const refunds = money(refundsToday._sum.amount ?? 0);
-  const netSales = grossSales.minus(tax).minus(refunds);
-  const grossProfit = netSales.minus(money(todayAgg._sum.totalCost ?? 0));
-  const transactions = todayAgg._count._all;
 
   // Trend: one point per day, including days with no sales.
   const byDay = new Map(trendRows.map((r) => [r.businessDate.toISOString().slice(0, 10), r]));
@@ -92,12 +96,20 @@ export async function getDashboard(ctx: AppContext, days = 7) {
   return {
     outletName: outlet.name,
     timezone: outlet.timezone,
+    // Same definitions as the Laporan page, compared with yesterday.
     kpi: {
-      netSales: netSales.toFixed(2),
-      transactions,
-      grossProfit: grossProfit.toFixed(2),
-      averageBasket: transactions ? netSales.dividedBy(transactions).toFixed(2) : "0.00",
+      revenue: todayS.revenue,
+      transactions: todayS.transactions,
+      grossProfit: todayS.grossProfit,
+      averageBasket: todayS.averageTicket,
     },
+    vsYesterday: {
+      revenue: change(todayS.revenue, yesterdayS.revenue),
+      transactions: change(todayS.transactions, yesterdayS.transactions),
+      grossProfit: change(todayS.grossProfit, yesterdayS.grossProfit),
+      averageBasket: change(todayS.averageTicket, yesterdayS.averageTicket),
+    },
+    week: { netSales: weekS.netSales, previous: prevWeekS.netSales, change: change(weekS.netSales, prevWeekS.netSales) },
     trend,
     trendTotal: sum(trend.map((t) => t.total)).toFixed(2),
     topProducts,
