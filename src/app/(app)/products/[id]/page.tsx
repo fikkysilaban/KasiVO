@@ -11,6 +11,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProductForm } from "../product-form";
 import { ProductStatusButtons } from "./status-buttons";
+import { ProductImage } from "./product-image";
+import { imagesEnabled } from "@/modules/catalog/images";
 
 export const metadata: Metadata = { title: "Ubah Produk" };
 
@@ -31,6 +33,7 @@ export default async function EditProductPage({ params }: PageProps<"/products/[
   return (
     <div className="grid gap-6">
       <PageHeader title={product.name} description="Ubah data produk, harga, dan varian." actions={<ProductStatusButtons id={product.id} status={product.status} />} />
+      <ProductImage productId={product.id} imageUrl={product.imageUrl} enabled={imagesEnabled()} />
       <ProductForm key={product.status} categories={categories} units={UNITS} canViewCost={canViewCost} initial={product} />
       <Card>
         <CardHeader>

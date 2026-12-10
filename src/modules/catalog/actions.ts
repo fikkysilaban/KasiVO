@@ -6,6 +6,7 @@ import { toActionError, type ActionState } from "@/lib/action";
 import { requirePermission } from "@/lib/session";
 import { categorySchema, parseProductForm } from "./schemas";
 import { createProduct, deleteCategory, saveCategory, setProductStatus, updateProduct } from "./service";
+import { removeProductImage, uploadProductImage } from "./images";
 
 export async function saveProductAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   let id: string | undefined;
@@ -58,6 +59,34 @@ export async function deleteCategoryAction(_prev: ActionState, formData: FormDat
     await deleteCategory(ctx, z.string().min(1).parse(formData.get("id")));
     revalidatePath("/products", "layout");
     return { ok: true, message: "Kategori dihapus" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function uploadProductImageAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requirePermission("product.manage");
+    const id = z.string().min(1).parse(formData.get("productId"));
+    await uploadProductImage(ctx, id, formData.get("image") as File);
+    revalidatePath(`/products/${id}`);
+    revalidatePath("/products");
+    revalidatePath("/pos");
+    return { ok: true, message: "Gambar produk disimpan" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function removeProductImageAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requirePermission("product.manage");
+    const id = z.string().min(1).parse(formData.get("productId"));
+    await removeProductImage(ctx, id);
+    revalidatePath(`/products/${id}`);
+    revalidatePath("/products");
+    revalidatePath("/pos");
+    return { ok: true, message: "Gambar produk dihapus" };
   } catch (err) {
     return toActionError(err);
   }

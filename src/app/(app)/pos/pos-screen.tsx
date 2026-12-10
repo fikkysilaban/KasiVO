@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import {
   CheckCircle2Icon, Loader2Icon, MinusIcon, PauseIcon, PlayIcon, PlusIcon, PrinterIcon, ScanBarcodeIcon, ShoppingCartIcon, Trash2Icon, WifiOffIcon, XIcon,
@@ -226,7 +227,12 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
               const out = p.trackStock && !p.allowNegativeStock && p.variants.every((v) => Number(v.stock) <= 0);
               return (
                 <button key={p.id} onClick={() => addProduct(p)} disabled={out}
-                  className="flex min-h-24 flex-col justify-between rounded-lg border bg-card p-3 text-left shadow-xs transition hover:border-primary hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+                  className="flex min-h-24 flex-col justify-between overflow-hidden rounded-lg border bg-card p-3 text-left shadow-xs transition hover:border-primary hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50">
+                  {p.imageUrl && (
+                    <span className="relative -mx-3 -mt-3 mb-2 block aspect-[4/3]">
+                      <Image src={p.imageUrl} alt="" fill sizes="(min-width: 1280px) 200px, 45vw" className="object-cover" />
+                    </span>
+                  )}
                   <span className="line-clamp-2 text-sm font-medium">{p.name}</span>
                   <span className="mt-2 flex items-end justify-between gap-2">
                     <span className="text-sm font-semibold text-primary">{p.variants.length > 1 ? `mulai ${formatRupiah(min)}` : formatRupiah(min)}</span>

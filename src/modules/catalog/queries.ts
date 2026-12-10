@@ -45,7 +45,7 @@ export async function listProducts(tenantId: string, outletId: string, f: Produc
       skip: (page - 1) * PRODUCT_PAGE_SIZE,
       take: PRODUCT_PAGE_SIZE,
       select: {
-        id: true, name: true, unit: true, status: true, hasVariants: true, trackStock: true,
+        id: true, name: true, unit: true, status: true, hasVariants: true, trackStock: true, imageUrl: true,
         category: { select: { name: true } },
         variants: {
           where: { deletedAt: null, isActive: true },
@@ -64,7 +64,7 @@ export async function listProducts(tenantId: string, outletId: string, f: Produc
     const levels = p.variants.map((v) => v.stockLevels[0]);
     const stock = sum(levels.map((l) => l?.quantity ?? 0));
     return {
-      id: p.id, name: p.name, unit: p.unit, status: p.status, hasVariants: p.hasVariants, trackStock: p.trackStock,
+      id: p.id, name: p.name, unit: p.unit, status: p.status, hasVariants: p.hasVariants, trackStock: p.trackStock, imageUrl: p.imageUrl,
       categoryName: p.category?.name ?? null,
       variantCount: p.variants.length,
       sku: p.variants[0]?.sku ?? null,
@@ -97,7 +97,7 @@ export async function getProduct(tenantId: string, outletId: string, id: string)
   if (!p) return null;
   const reorderPoint = p.variants.find((v) => v.stockLevels[0])?.stockLevels[0]?.reorderPoint.toString() ?? "0";
   return {
-    id: p.id, name: p.name, categoryId: p.categoryId ?? "", description: p.description ?? "", unit: p.unit, status: p.status,
+    id: p.id, imageUrl: p.imageUrl, name: p.name, categoryId: p.categoryId ?? "", description: p.description ?? "", unit: p.unit, status: p.status,
     trackStock: p.trackStock, allowNegativeStock: p.allowNegativeStock, taxable: p.taxable, hasVariants: p.hasVariants,
     reorderPoint: Number(reorderPoint).toString(),
     options: p.options.map((o) => ({ name: o.name, values: o.values.map((v) => v.value) })),

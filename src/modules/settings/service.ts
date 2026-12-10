@@ -8,7 +8,7 @@ export async function getStoreSettings(ctx: AppContext) {
   const [tenant, outlet] = await Promise.all([
     prisma.tenant.findUniqueOrThrow({
       where: { id: ctx.tenantId },
-      select: { name: true, legalName: true, npwp: true, phone: true, settings: { select: { receiptHeader: true, receiptFooter: true } } },
+      select: { name: true, legalName: true, npwp: true, phone: true, settings: { select: { receiptHeader: true, receiptFooter: true, maxCashierDiscountPct: true, cashRoundingUnit: true } } },
     }),
     prisma.outlet.findFirstOrThrow({
       where: { id: ctx.activeOutletId, tenantId: ctx.tenantId },
@@ -31,8 +31,14 @@ export async function updateStoreSettings(ctx: AppContext, input: StoreSettingsI
     });
     await tx.tenantSetting.upsert({
       where: { tenantId: ctx.tenantId },
-      create: { tenantId: ctx.tenantId, receiptHeader: input.receiptHeader ?? null, receiptFooter: input.receiptFooter ?? null },
-      update: { receiptHeader: input.receiptHeader ?? null, receiptFooter: input.receiptFooter ?? null },
+      create: {
+        tenantId: ctx.tenantId, receiptHeader: input.receiptHeader ?? null, receiptFooter: input.receiptFooter ?? null,
+        maxCashierDiscountPct: input.maxCashierDiscountPct, cashRoundingUnit: input.cashRoundingUnit,
+      },
+      update: {
+        receiptHeader: input.receiptHeader ?? null, receiptFooter: input.receiptFooter ?? null,
+        maxCashierDiscountPct: input.maxCashierDiscountPct, cashRoundingUnit: input.cashRoundingUnit,
+      },
     });
     const isTax = input.taxMode !== "NONE";
     await tx.outlet.update({
@@ -60,11 +66,13 @@ export async function updateStoreSettings(ctx: AppContext, input: StoreSettingsI
           businessName: beforeTenant.name, outletName: before.name, timezone: before.timezone,
           taxMode: before.taxMode, taxName: before.taxName, taxRate: before.taxRate.toString(),
           serviceChargeRate: before.serviceChargeRate.toString(),
+          maxCashierDiscountPct: beforeTenant.settings?.maxCashierDiscountPct.toString(), cashRoundingUnit: beforeTenant.settings?.cashRoundingUnit.toString(),
         },
         after: {
           businessName: input.businessName, outletName: input.outletName, timezone: input.timezone,
           taxMode: input.taxMode, taxName: isTax ? input.taxName : null, taxRate: isTax ? input.taxRate : "0.00",
           serviceChargeRate: input.serviceChargeRate,
+          maxCashierDiscountPct: input.maxCashierDiscountPct, cashRoundingUnit: input.cashRoundingUnit,
         },
       },
     });

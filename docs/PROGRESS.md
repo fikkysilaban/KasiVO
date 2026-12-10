@@ -37,7 +37,7 @@ SRS v0.1 (approved 2026-12-10): https://claude.ai/artifact/QLp1gRvW5HF99cy4UrgjY
 - 2026-12-10: Better Auth replaces Auth.js (SRS Q1).
 - 2026-12-10: Q2–Q8 take the SRS recommended answers (online-only MVP, tax off by default, no restaurant module in v1, pilot-first, no negative stock by default, browser printing, optional cash rounding).
 
-## Phase 2: Core POS — in progress (started 2026-12-10, Phase 1 approved)
+## Phase 2: Core POS — ready for review (2026-12-10)
 Order: products → inventory → POS checkout → receipts → transactions/refunds → shifts → product images.
 
 ### Done
@@ -60,12 +60,40 @@ Order: products → inventory → POS checkout → receipts → transactions/ref
   - Stock list with low/out-of-stock filters, inventory value (cost permission only), per-product movement history.
   - Tests: integration (`tests/integration/inventory.test.ts`, incl. 5 concurrent stock-outs on 3 units → exactly 3 succeed), e2e (`tests/e2e/inventory.spec.ts`).
 
-### Remaining
-- POS checkout, receipts, transactions/refunds, cashier shifts, product images (needs Vercel Blob).
+- POS (`/pos`, `src/modules/sales`)
+  - Product grid by category, search, keyboard-wedge barcode scan (Enter adds exact barcode/SKU), variant picker, cart with
+    quantity, per-line note and discount, order discount, hold/resume carts (kept in the browser per outlet), offline banner.
+  - `calc.ts` computes totals in one shared function (line discount → order discount → service charge → tax exclusive/inclusive →
+    optional cash rounding). The POS uses it for display; the server recomputes from database prices (POS-09).
+  - Checkout = one transaction: open shift required, discount permission + cashier limit, receipt number
+    `INV/<outlet>/<YYYYMMDD>/0001`, stock deducted via `applyStockMovement`, payments (cash with change, QRIS/e-wallet/card/
+    transfer with reference, split), COGS snapshot, audit. Idempotency key from the browser: retries never double-charge.
+- Receipts: public link `/r/<token>` (random 24 chars, no login), 58/80 mm thermal layout via browser print, share link.
+- Transactions (`/transactions`): filters (date, status, payment method, cashier, number); cashiers see only their own.
+  Detail with receipt reprint, same-day void (stock back), partial/full refund by line with optional restock;
+  refund amounts prorate order discount, tax and service charge and the last refund reconciles to the exact total.
+- Cashier shifts (`/shifts`): open with starting cash, expected cash = opening + cash sales − cash refunds, close with counted cash
+  and difference; managers (`shift.manage`, new permission, migration grants it to existing owner/admin/manager roles) can close
+  other cashiers' shifts. Cashiers now land on `/pos` after login.
+- Settings: cashier discount limit (default 10%) and cash rounding (off/100/500/1.000) added to Toko & Outlet.
+- Product images: upload JPG/PNG/WebP ≤ 2 MB (checked by file content) to Vercel Blob; shown in product list and POS.
+  Enabled only when the Vercel project has a Blob store connected (`BLOB_READ_WRITE_TOKEN`).
+- Tests: 60 unit/integration (incl. concurrent checkout with the same idempotency key, oversell rollback, refund proration,
+  shift reconciliation) and 5 Playwright flows (foundation, products, inventory, POS + receipt, void/refund/shift close).
 
-### Known limitations (products)
+### Not in Phase 2 (planned later)
+- Customer on sale (POS-13) needs the Customers module (Phase 3). Unpaid/partial payments (Belum dibayar/Sebagian) need
+  customer receivables, also Phase 3; every Phase 2 sale is paid in full.
+- Barcode label printing (PROD-04 SHOULD), camera barcode scan on phones, QRIS integration (Phase 4).
+
+### Known limitations (Phase 2)
 - Variant mode (with/without variants) cannot be switched after creation; an existing option value cannot be renamed.
 - Stock quantity is only changed through Inventory.
 - The inventory product picker loads up to 5,000 variants into the page; a server-side search will replace it if a store grows past that.
 - Stock transfer between outlets is Phase 4 (multi-outlet).
+- The POS loads up to 5,000 active products per outlet at once; fine for UMKM, would need server search for larger catalogs.
+- Held carts live in the browser (localStorage) of that device; they are not shared between cashiers or devices.
+- Void is limited to the same business day; older sales use refund. Approval is by permission (`sale.void`), no PIN prompt yet.
+- Right after saving a form, a tab click can occasionally be ignored while the page refreshes; clicking again works.
+- Product image upload is untested against a real Blob store until the preview has one connected.
 

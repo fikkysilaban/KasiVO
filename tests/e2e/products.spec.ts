@@ -57,6 +57,7 @@ test("manage categories and products with variants", async ({ page }) => {
 
   // Price change goes to history
   await page.getByRole("link", { name: "Kaos Polos" }).click();
+  await expect(page.getByText("Unggah gambar belum aktif")).toBeVisible(); // no Blob store in local tests
   await page.getByLabel("Harga jual M").fill("55000");
   await page.getByRole("button", { name: "Simpan perubahan" }).click();
   await expect(page).toHaveURL(/\/products\?saved=/);

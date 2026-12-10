@@ -35,6 +35,8 @@ export const storeSettingsSchema = z
     taxName: z.enum(["PPN", "PB1"]).optional(),
     taxRate: percent,
     serviceChargeRate: percent,
+    maxCashierDiscountPct: percent,
+    cashRoundingUnit: z.enum(["0", "100", "500", "1000"], { error: "Pilih pembulatan" }),
     receiptHeader: optionalText(500),
     receiptFooter: optionalText(500),
   })

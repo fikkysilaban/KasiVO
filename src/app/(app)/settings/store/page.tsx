@@ -29,6 +29,8 @@ export default async function StoreSettingsPage() {
           taxName: outlet.taxName ?? "PPN",
           taxRate: outlet.taxRate.toString(),
           serviceChargeRate: outlet.serviceChargeRate.toString(),
+          maxCashierDiscountPct: Number(tenant.settings?.maxCashierDiscountPct ?? 10).toString(),
+          cashRoundingUnit: Number(tenant.settings?.cashRoundingUnit ?? 0).toString(),
           receiptHeader: tenant.settings?.receiptHeader ?? "",
           receiptFooter: tenant.settings?.receiptFooter ?? "",
         }}

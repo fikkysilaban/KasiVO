@@ -8,7 +8,7 @@ import { updateStoreSettingsAction } from "@/modules/settings/actions";
 
 type Defaults = Record<
   | "businessName" | "legalName" | "npwp" | "phone" | "outletName" | "outletAddress" | "outletPhone"
-  | "timezone" | "taxMode" | "taxName" | "taxRate" | "serviceChargeRate" | "receiptHeader" | "receiptFooter",
+  | "timezone" | "taxMode" | "taxName" | "taxRate" | "serviceChargeRate" | "maxCashierDiscountPct" | "cashRoundingUnit" | "receiptHeader" | "receiptFooter",
   string
 >;
 
@@ -87,6 +87,28 @@ export function StoreSettingsForm({ defaults, canEdit }: { defaults: Defaults; c
             )}
             {taxMode === "NONE" && <input type="hidden" name="taxRate" value="0" />}
             <TextField label="Biaya layanan (%)" name="serviceChargeRate" type="number" step="0.01" min="0" max="100" defaultValue={defaults.serviceChargeRate} errors={fe?.serviceChargeRate} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Kasir</CardTitle>
+            <CardDescription>Berlaku untuk semua outlet.</CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <TextField label="Batas diskon kasir (%)" name="maxCashierDiscountPct" type="number" step="0.01" min="0" max="100" defaultValue={defaults.maxCashierDiscountPct} errors={fe?.maxCashierDiscountPct}
+              hint="Total diskon per transaksi untuk peran tanpa izin diskon tanpa batas" />
+            <div className="grid gap-1.5">
+              <Label htmlFor="f-cashRoundingUnit">Pembulatan pembayaran tunai</Label>
+              <select id="f-cashRoundingUnit" name="cashRoundingUnit" defaultValue={defaults.cashRoundingUnit} className={selectClass}>
+                <option value="0">Tidak dibulatkan</option>
+                <option value="100">Ke Rp 100 terdekat</option>
+                <option value="500">Ke Rp 500 terdekat</option>
+                <option value="1000">Ke Rp 1.000 terdekat</option>
+              </select>
+              <p className="text-xs text-muted-foreground">Hanya untuk transaksi yang dibayar penuh tunai; selisihnya tercatat di transaksi.</p>
+              <FieldError errors={fe?.cashRoundingUnit} />
+            </div>
           </CardContent>
         </Card>
 

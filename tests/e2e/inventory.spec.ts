@@ -1,7 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 /** Phase 2 inventory flow: stock in (with cost), stock out guard, stock count, history. */
 const tag = Date.now().toString(36);
+
+/** Clicks an inventory tab and retries if a pending refresh swallowed the navigation. */
+async function openTab(page: Page, name: string, url: RegExp) {
+  await expect(async () => {
+    if (!url.test(page.url())) await page.getByRole("link", { name, exact: true }).filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(url, { timeout: 2000 });
+  }).toPass();
+  await page.waitForLoadState("networkidle");
+}
 
 test("stock in, stock out, stock count and history", async ({ page }) => {
   await page.goto("/register");
@@ -26,7 +35,7 @@ test("stock in, stock out, stock count and history", async ({ page }) => {
   await expect(page.getByText("Habis", { exact: true })).toBeVisible();
 
   // Stock in by scanning the barcode
-  await page.getByRole("link", { name: "Stok masuk" }).click();
+  await openTab(page, "Stok masuk", /\/inventory\/stock-in/);
   // Next keeps visited pages mounted but hidden, so always target the visible element.
   const picker = page.getByLabel("Cari atau scan produk").filter({ visible: true });
   // Retry until the client component has hydrated and picks up the scan.
@@ -42,7 +51,7 @@ test("stock in, stock out, stock count and history", async ({ page }) => {
   await expect(page.getByText("Stok masuk dicatat untuk 1 produk")).toBeVisible();
 
   // Stock out more than available is refused
-  await page.getByRole("link", { name: "Stok keluar" }).click();
+  await openTab(page, "Stok keluar", /\/inventory\/stock-out/);
   await expect(async () => {
     if (await page.getByLabel("Jumlah Beras Pandan 5kg").filter({ visible: true }).isVisible()) return;
     await picker.fill("beras");
@@ -58,8 +67,8 @@ test("stock in, stock out, stock count and history", async ({ page }) => {
   await expect(page.getByText("Stok keluar dicatat untuk 1 produk")).toBeVisible();
 
   // Stock count: counted 17 (system 18)
-  await page.getByRole("link", { name: "Stok opname" }).click();
-  await page.getByRole("link", { name: "Mulai stok opname" }).click();
+  await openTab(page, "Stok opname", /\/inventory\/opname$/);
+  await page.getByRole("link", { name: "Mulai stok opname" }).filter({ visible: true }).first().click();
   await page.getByLabel("Hasil hitung Beras Pandan 5kg").fill("17");
   await expect(page.getByRole("cell", { name: "-1", exact: true })).toBeVisible();
   page.once("dialog", (d) => d.accept());
@@ -67,12 +76,12 @@ test("stock in, stock out, stock count and history", async ({ page }) => {
   await expect(page.getByRole("heading", { name: /Stok Opname ADJ\// })).toBeVisible();
   await page.screenshot({ path: "test-results/opname.png", fullPage: true });
 
-  await page.getByRole("link", { name: "Stok", exact: true }).click();
+  await openTab(page, "Stok", /\/inventory$/);
   await expect(page.getByRole("cell", { name: "17 pcs" })).toBeVisible();
   await expect(page.getByText("Aman", { exact: true })).toBeVisible();
   await page.screenshot({ path: "test-results/inventory.png", fullPage: true });
 
-  await page.getByRole("link", { name: "Riwayat" }).click();
+  await openTab(page, "Riwayat", /\/inventory\/movements/);
   await expect(page.getByRole("cell", { name: "Stok opname", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: /^Stok keluar/ })).toBeVisible();
   await expect(page.getByRole("cell", { name: /^Stok masuk/ })).toBeVisible();
