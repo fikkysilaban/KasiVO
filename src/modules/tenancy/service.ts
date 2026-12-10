@@ -8,6 +8,9 @@ import type { RegisterBusinessInput } from "./schemas";
 
 type Tx = Prisma.TransactionClient;
 
+/** Generous limits for multi-step writes over a network to a managed database. */
+export const TX_OPTIONS = { maxWait: 10_000, timeout: 20_000 } as const;
+
 /** Idempotently syncs the global permission catalogue from code. */
 export async function syncPermissions(tx: Tx) {
   await tx.permission.createMany({
@@ -20,21 +23,17 @@ export async function syncPermissions(tx: Tx) {
   });
 }
 
-/** Creates the five default roles for a new tenant. Returns role ids by key. */
+/** Creates the five default roles for a new tenant in two queries. Returns role ids by key. */
 export async function createSystemRoles(tx: Tx, tenantId: string) {
-  const ids = {} as Record<SystemRoleKey, string>;
-  for (const [key, def] of Object.entries(SYSTEM_ROLES) as [SystemRoleKey, (typeof SYSTEM_ROLES)[SystemRoleKey]][]) {
-    const role = await tx.role.create({
-      data: {
-        tenantId,
-        key,
-        name: def.name,
-        isSystem: true,
-        permissions: { create: def.permissions.map((permissionKey) => ({ permissionKey })) },
-      },
-    });
-    ids[key] = role.id;
-  }
+  const entries = Object.entries(SYSTEM_ROLES) as [SystemRoleKey, (typeof SYSTEM_ROLES)[SystemRoleKey]][];
+  const roles = await tx.role.createManyAndReturn({
+    data: entries.map(([key, def]) => ({ tenantId, key, name: def.name, isSystem: true })),
+    select: { id: true, key: true },
+  });
+  const ids = Object.fromEntries(roles.map((r) => [r.key, r.id])) as Record<SystemRoleKey, string>;
+  await tx.rolePermission.createMany({
+    data: entries.flatMap(([key, def]) => def.permissions.map((permissionKey) => ({ roleId: ids[key], permissionKey }))),
+  });
   return ids;
 }
 
@@ -43,8 +42,11 @@ function slugify(name: string) {
   return `${base}-${randomBytes(3).toString("hex")}`;
 }
 
-/** Creates a Better Auth user with an email/password credential inside a transaction. */
-export async function createCredentialUser(tx: Tx, input: { name: string; email: string; password: string }) {
+/**
+ * Creates a Better Auth user with an email/password credential inside a transaction.
+ * Hash the password BEFORE opening the transaction (scrypt is slow; keep transactions short).
+ */
+export async function createCredentialUser(tx: Tx, input: { name: string; email: string; passwordHash: string }) {
   const existing = await tx.user.findUnique({ where: { email: input.email } });
   if (existing) throw new UserError("Email sudah terdaftar");
   const userId = randomUUID();
@@ -55,7 +57,7 @@ export async function createCredentialUser(tx: Tx, input: { name: string; email:
       userId,
       accountId: userId,
       providerId: "credential",
-      password: await hashPassword(input.password),
+      password: input.passwordHash,
     },
   });
   return userId;
@@ -66,9 +68,10 @@ export async function createCredentialUser(tx: Tx, input: { name: string; email:
  * user + credential, tenant + settings, first outlet, default roles, owner membership, audit entry.
  */
 export async function registerBusiness(input: RegisterBusinessInput, opts: { isDemo?: boolean } = {}) {
+  const passwordHash = await hashPassword(input.password);
   return prisma.$transaction(async (tx) => {
     await syncPermissions(tx);
-    const userId = await createCredentialUser(tx, { name: input.ownerName, email: input.email, password: input.password });
+    const userId = await createCredentialUser(tx, { name: input.ownerName, email: input.email, passwordHash });
 
     const tenant = await tx.tenant.create({
       data: {
@@ -98,5 +101,5 @@ export async function registerBusiness(input: RegisterBusinessInput, opts: { isD
       },
     });
     return { userId, tenantId: tenant.id, outletId: outlet.id, membershipId: membership.id };
-  });
+  }, TX_OPTIONS);
 }

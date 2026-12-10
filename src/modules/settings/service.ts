@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import type { AppContext } from "@/lib/session";
 import type { StoreSettingsInput } from "./schemas";
+import { TX_OPTIONS } from "@/modules/tenancy/service";
 
 export async function getStoreSettings(ctx: AppContext) {
   const [tenant, outlet] = await Promise.all([
@@ -67,5 +68,5 @@ export async function updateStoreSettings(ctx: AppContext, input: StoreSettingsI
         },
       },
     });
-  });
+  }, TX_OPTIONS);
 }

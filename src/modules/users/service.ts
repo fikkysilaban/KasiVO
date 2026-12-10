@@ -2,7 +2,7 @@ import { hashPassword } from "better-auth/crypto";
 import { prisma } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import type { AppContext } from "@/lib/session";
-import { createCredentialUser } from "@/modules/tenancy/service";
+import { createCredentialUser, TX_OPTIONS } from "@/modules/tenancy/service";
 import type { z } from "zod";
 import type { createMemberSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
 
@@ -47,9 +47,10 @@ function audit(tx: Tx, ctx: AppContext, action: string, entityId: string, before
 
 /** AUTH-04: admin creates a user with a role and outlet access. */
 export async function createMember(ctx: AppContext, input: z.infer<typeof createMemberSchema>) {
+  const passwordHash = await hashPassword(input.password);
   return prisma.$transaction(async (tx) => {
     const role = await assertRoleAndOutlets(tx, ctx, input.roleId, input.allOutlets ? [] : input.outletIds);
-    const userId = await createCredentialUser(tx, input);
+    const userId = await createCredentialUser(tx, { name: input.name, email: input.email, passwordHash });
     const m = await tx.membership.create({
       data: {
         tenantId: ctx.tenantId,
@@ -62,7 +63,7 @@ export async function createMember(ctx: AppContext, input: z.infer<typeof create
     });
     await audit(tx, ctx, "user.create", m.id, undefined, { email: input.email, role: role.key, allOutlets: input.allOutlets, outletIds: input.outletIds });
     return m.id;
-  });
+  }, TX_OPTIONS);
 }
 
 export async function updateMember(ctx: AppContext, input: z.infer<typeof updateMemberSchema>) {
@@ -82,7 +83,7 @@ export async function updateMember(ctx: AppContext, input: z.infer<typeof update
     await audit(tx, ctx, "user.role.update", m.id,
       { role: m.role.key, allOutlets: m.allOutlets, outletIds: m.outlets.map((o) => o.outletId) },
       { role: role.key, allOutlets: input.allOutlets, outletIds: input.outletIds });
-  });
+  }, TX_OPTIONS);
 }
 
 /** Deactivate (never hard delete) and end the user's sessions. */
@@ -93,19 +94,20 @@ export async function setMemberActive(ctx: AppContext, membershipId: string, act
     await tx.membership.update({ where: { id: m.id }, data: { isActive: active } });
     if (!active) await tx.session.deleteMany({ where: { userId: m.userId } });
     await audit(tx, ctx, active ? "user.activate" : "user.deactivate", m.id, { isActive: m.isActive }, { isActive: active });
-  });
+  }, TX_OPTIONS);
 }
 
 /** AUTH-05: admin forces a new password; all the user's sessions end. */
 export async function resetMemberPassword(ctx: AppContext, input: z.infer<typeof resetPasswordSchema>) {
+  const passwordHash = await hashPassword(input.password);
   return prisma.$transaction(async (tx) => {
     const m = await loadMember(tx, ctx, input.membershipId);
     const updated = await tx.account.updateMany({
       where: { userId: m.userId, providerId: "credential" },
-      data: { password: await hashPassword(input.password) },
+      data: { password: passwordHash },
     });
     if (updated.count === 0) throw new UserError("Akun ini tidak memakai kata sandi");
     await tx.session.deleteMany({ where: { userId: m.userId } });
     await audit(tx, ctx, "user.password.reset", m.id);
-  });
+  }, TX_OPTIONS);
 }
