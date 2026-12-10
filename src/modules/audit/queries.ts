@@ -39,6 +39,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "sale.create": "Mencatat penjualan",
   "sale.void": "Membatalkan transaksi",
   "sale.refund": "Memproses refund",
+  "sale.payment": "Mencatat pelunasan piutang",
   "shift.open": "Membuka shift kasir",
   "shift.close": "Menutup shift kasir",
   "customer.create": "Menambah pelanggan",

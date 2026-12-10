@@ -10,6 +10,8 @@ export const PERMISSIONS = {
   "pos.sale.create": "Membuat transaksi penjualan",
   "pos.discount.apply": "Memberi diskon manual",
   "pos.discount.unlimited": "Diskon tanpa batas",
+  "pos.sale.paylater": "Menjual dengan bayar nanti (kasbon)",
+  "receivable.manage": "Melihat piutang dan mencatat pelunasan",
   "sale.view.all": "Melihat semua transaksi",
   "sale.view.own": "Melihat transaksi sendiri",
   "sale.void": "Membatalkan transaksi",
@@ -44,7 +46,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; permissions: Pe
     name: "Manajer Outlet",
     permissions: [
       "dashboard.view", "report.view", "report.export",
-      "pos.sale.create", "pos.discount.apply", "pos.discount.unlimited",
+      "pos.sale.create", "pos.discount.apply", "pos.discount.unlimited", "pos.sale.paylater", "receivable.manage",
       "sale.view.all", "sale.void", "sale.refund", "shift.manage",
       "product.view", "product.manage", "product.cost.view",
       "inventory.view", "inventory.manage", "supplier.manage", "purchase.manage",
@@ -54,7 +56,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; permissions: Pe
   cashier: {
     name: "Kasir",
     permissions: [
-      "pos.sale.create", "pos.discount.apply", "sale.view.own",
+      "pos.sale.create", "pos.discount.apply", "pos.sale.paylater", "receivable.manage", "sale.view.own",
       "product.view", "customer.view", "customer.manage",
     ],
   },

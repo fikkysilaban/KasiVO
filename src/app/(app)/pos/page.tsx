@@ -25,6 +25,7 @@ export default async function PosPage() {
       unlimitedDiscount={can(ctx, "pos.discount.unlimited")}
       canPickCustomer={can(ctx, "customer.view")}
       canCreateCustomer={can(ctx, "customer.manage")}
+      canPayLater={can(ctx, "pos.sale.paylater") && can(ctx, "customer.view")}
     />
   );
 }

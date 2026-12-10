@@ -7,7 +7,7 @@ import { checkout } from "./service";
 import { refundSale, voidSale } from "./after-sale";
 
 export type CheckoutResult =
-  | { ok: true; saleId: string; number: string; receiptToken: string | null; total: string; change: string }
+  | { ok: true; saleId: string; number: string; receiptToken: string | null; total: string; change: string; due: string }
   | { ok: false; message: string };
 
 export async function checkoutAction(payload: unknown): Promise<CheckoutResult> {
@@ -17,7 +17,8 @@ export async function checkoutAction(payload: unknown): Promise<CheckoutResult> 
     revalidatePath("/pos");
     revalidatePath("/dashboard");
     revalidatePath("/inventory", "layout");
-    return { ok: true, saleId: sale.id, number: sale.number, receiptToken: sale.receiptToken, total: sale.total.toFixed(2), change: sale.changeAmount.toFixed(2) };
+    revalidatePath("/receivables");
+    return { ok: true, saleId: sale.id, number: sale.number, receiptToken: sale.receiptToken, total: sale.total.toFixed(2), change: sale.changeAmount.toFixed(2), due: sale.total.minus(sale.amountPaid).plus(sale.changeAmount).toFixed(2) };
   } catch (err) {
     const e = toActionError(err);
     const first = e?.fieldErrors ? Object.values(e.fieldErrors).flat().find(Boolean) : undefined;

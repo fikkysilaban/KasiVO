@@ -4,13 +4,13 @@ import { prisma } from "@/lib/db";
 const RECEIPT_SELECT = {
   id: true, number: true, status: true, completedAt: true, createdAt: true, subtotal: true, discountAmount: true, taxMode: true, taxName: true,
   taxRate: true, taxAmount: true, serviceCharge: true, roundingAmount: true, total: true, amountPaid: true, changeAmount: true, note: true,
-  voidReason: true, receiptToken: true,
+  voidReason: true, receiptToken: true, paymentStatus: true,
   tenant: { select: { name: true, settings: { select: { receiptHeader: true, receiptFooter: true } } } },
   outlet: { select: { name: true, address: true, phone: true, timezone: true, serviceChargeRate: true } },
   cashier: { select: { user: { select: { name: true } } } },
   customer: { select: { name: true } },
   items: { orderBy: { id: "asc" }, select: { id: true, productName: true, variantName: true, quantity: true, unitPrice: true, discountAmount: true, lineTotal: true, note: true, quantityRefunded: true } },
-  payments: { where: { status: "SUCCEEDED" }, orderBy: { paidAt: "asc" }, select: { id: true, method: true, amount: true, tendered: true, reference: true } },
+  payments: { where: { status: "SUCCEEDED" }, orderBy: { paidAt: "asc" }, select: { id: true, method: true, amount: true, tendered: true, reference: true, idempotencyKey: true } },
 } as const;
 
 /** Public receipt by its unguessable token (/r/[token]); shows nothing else about the business. */

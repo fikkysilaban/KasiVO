@@ -18,7 +18,7 @@ async function lockSale(tx: Tx, ctx: AppContext, saleId: string) {
   if (!row) throw new UserError("Transaksi tidak ditemukan");
   const sale = await tx.sale.findUniqueOrThrow({
     where: { id: row.id },
-    include: { items: { include: { variant: { select: { product: { select: { trackStock: true } } } } } }, outlet: true, refunds: { select: { amount: true } } },
+    include: { items: { include: { variant: { select: { product: { select: { trackStock: true } } } } } }, outlet: true, refunds: { select: { amount: true } }, payments: { select: { idempotencyKey: true } } },
   });
   if (!ctx.outlets.some((o) => o.id === sale.outletId)) throw new UserError("Transaksi tidak ditemukan");
   return sale;
@@ -31,6 +31,7 @@ export async function voidSale(ctx: AppContext, input: { saleId: string; reason:
     if (sale.status !== "COMPLETED") throw new UserError(sale.status === "VOIDED" ? "Transaksi sudah dibatalkan" : "Transaksi yang sudah direfund tidak bisa dibatalkan");
     if (businessDate(new Date(), sale.outlet.timezone).getTime() !== sale.businessDate.getTime())
       throw new UserError("Pembatalan hanya untuk transaksi hari ini. Gunakan refund untuk transaksi sebelumnya.");
+    if (sale.payments.some((p) => p.idempotencyKey)) throw new UserError("Transaksi ini sudah menerima pelunasan, jadi tidak bisa dibatalkan.");
 
     await tx.sale.update({ where: { id: sale.id }, data: { status: "VOIDED", voidReason: input.reason, voidedById: ctx.membershipId, voidedAt: new Date() } });
     const qty = new Map<string, Prisma.Decimal>();
@@ -58,6 +59,7 @@ export async function refundSale(ctx: AppContext, input: RefundInput) {
     return await prisma.$transaction(async (tx) => {
       const sale = await lockSale(tx, ctx, input.saleId);
       if (sale.status === "VOIDED" || sale.status === "REFUNDED" || sale.status === "OPEN") throw new UserError("Transaksi ini tidak bisa direfund");
+      if (sale.paymentStatus !== "PAID") throw new UserError("Transaksi bayar nanti harus lunas sebelum direfund. Batalkan transaksi jika belum ada pelunasan.");
 
       const paidBase = money(sale.total).minus(sale.roundingAmount); // what the lines are worth in total
       const subtotal = money(sale.subtotal);

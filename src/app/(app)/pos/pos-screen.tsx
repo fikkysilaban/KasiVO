@@ -50,8 +50,8 @@ function useOnline() {
 }
 
 export function PosScreen({
-  catalog, outletId, canDiscount, unlimitedDiscount, canPickCustomer, canCreateCustomer,
-}: { catalog: PosCatalog; outletId: string; canDiscount: boolean; unlimitedDiscount: boolean; canPickCustomer: boolean; canCreateCustomer: boolean }) {
+  catalog, outletId, canDiscount, unlimitedDiscount, canPickCustomer, canCreateCustomer, canPayLater,
+}: { catalog: PosCatalog; outletId: string; canDiscount: boolean; unlimitedDiscount: boolean; canPickCustomer: boolean; canCreateCustomer: boolean; canPayLater: boolean }) {
   const { settings, categories, products } = catalog;
   const online = useOnline();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -61,6 +61,7 @@ export function PosScreen({
   const [orderDiscount, setOrderDiscount] = useState<Discount>(null);
   const [note, setNote] = useState("");
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
+  const [payLater, setPayLater] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [variantPick, setVariantPick] = useState<Product | null>(null);
   const [payOpen, setPayOpen] = useState(false);
@@ -144,6 +145,10 @@ export function PosScreen({
   const remaining = total.minus(nonCash);
   const change = cashRow ? tendered.minus(remaining) : money(0);
   const payReady = calc != null && !nonCash.greaterThan(total) && (cashRow ? !change.isNegative() : remaining.isZero());
+  // Pay later: whatever is not paid now becomes the customer's receivable.
+  const laterPaid = nonCash.plus(cashRow ? money(Math.min(tendered.toNumber(), Math.max(0, remaining.toNumber()))) : 0);
+  const laterDue = total.minus(laterPaid);
+  const laterReady = calc != null && customer != null && !nonCash.greaterThan(total);
 
   const remainingNum = Math.max(0, remaining.toNumber());
   const quickCash = useMemo(() => {
@@ -166,7 +171,8 @@ export function PosScreen({
       discount: orderDiscount,
       note: note || undefined,
       customerId: customer?.id ?? null,
-      payments: payments.map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined })),
+      payLater,
+      payments: payments.filter((p) => !(payLater && p.method === "CASH" && !(parseNum(p.amount) > 0))).map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined })),
     };
     startTransition(async () => {
       try {
@@ -185,6 +191,7 @@ export function PosScreen({
 
   function openPay() {
     setPayments([{ method: "CASH", amount: "", reference: "" }]);
+    setPayLater(false);
     setPayOpen(true);
   }
 
@@ -289,6 +296,7 @@ export function PosScreen({
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div>Total<div className="text-lg font-semibold">{formatRupiah(result.total)}</div></div>
               <div>Kembalian<div className="text-lg font-semibold">{formatRupiah(result.change)}</div></div>
+              {Number(result.due) > 0 && <div className="col-span-2 text-warning">Sisa tagihan (piutang)<div className="text-lg font-semibold">{formatRupiah(result.due)}</div></div>}
             </div>
             <div className="flex gap-2">
               {result.receiptToken && (
@@ -402,6 +410,17 @@ export function PosScreen({
             <SheetDescription>Total {formatRupiah(total)}</SheetDescription>
           </SheetHeader>
           <div className="grid gap-4 px-4 pb-6">
+            {canPayLater && (
+              <div className="grid gap-1 rounded-lg border border-dashed p-3">
+                <label className="flex items-center gap-2 text-sm font-medium">
+                  <input type="checkbox" className="size-4" checked={payLater} disabled={!customer} onChange={(e) => setPayLater(e.target.checked)} />
+                  Bayar nanti (kasbon)
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  {customer ? `Sisa yang belum dibayar dicatat sebagai piutang ${customer.name}. Isi uang muka jika ada.` : "Pilih pelanggan di keranjang untuk memakai bayar nanti."}
+                </p>
+              </div>
+            )}
             {payments.map((p, idx) => (
               <div key={idx} className="grid gap-3 rounded-lg border p-3">
                 <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Metode pembayaran ${idx + 1}`}>
@@ -418,8 +437,8 @@ export function PosScreen({
                 </div>
                 {p.method === "CASH" ? (
                   <div className="grid gap-2">
-                    <Label htmlFor={`pay-${idx}`}>Uang diterima</Label>
-                    <Input id={`pay-${idx}`} inputMode="numeric" className="h-11 text-lg" placeholder={remaining.toFixed(0)} value={p.amount} autoFocus
+                    <Label htmlFor={`pay-${idx}`}>{payLater ? "Uang muka tunai (opsional)" : "Uang diterima"}</Label>
+                    <Input id={`pay-${idx}`} inputMode="numeric" className="h-11 text-lg" placeholder={payLater ? "0" : remaining.toFixed(0)} value={p.amount} autoFocus
                       onChange={(e) => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, amount: e.target.value } : x)))} />
                     <div className="flex flex-wrap gap-1.5">
                       {quickCash.map((v, i) => (
@@ -455,6 +474,15 @@ export function PosScreen({
                 <PlusIcon /> Bayar dengan metode lain (split)
               </Button>
             )}
+            {payLater ? (
+              <dl className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm">
+                <Row label="Total" value={formatRupiah(total)} />
+                <Row label="Dibayar sekarang" value={formatRupiah(laterPaid)} />
+                {nonCash.greaterThan(total) && <p className="text-xs text-destructive">Nominal non-tunai melebihi total.</p>}
+                <div className="mt-1 flex justify-between text-base font-semibold"><dt>Sisa tagihan (piutang)</dt><dd>{formatRupiah(laterDue.isNegative() ? 0 : laterDue)}</dd></div>
+                {cashRow && change.greaterThan(0) && <Row label="Kembalian" value={formatRupiah(change)} />}
+              </dl>
+            ) : (
             <dl className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm">
               <Row label="Total" value={formatRupiah(total)} />
               {!nonCash.isZero() && <Row label="Non-tunai" value={formatRupiah(nonCash)} />}
@@ -464,7 +492,8 @@ export function PosScreen({
               {cashRow && cashRow.amount && change.isNegative() && <p className="text-xs text-destructive">Uang kurang {formatRupiah(change.negated())}</p>}
               <div className="mt-1 flex justify-between text-base font-semibold"><dt>Kembalian</dt><dd>{formatRupiah(cashRow && cashRow.amount && !change.isNegative() ? change : 0)}</dd></div>
             </dl>
-            <Button size="lg" className="h-12 text-base" disabled={pending || !online || !(cashRow && !cashRow.amount ? !nonCash.greaterThan(total) : payReady)} onClick={pay}>
+            )}
+            <Button size="lg" className="h-12 text-base" disabled={pending || !online || !(payLater ? laterReady : cashRow && !cashRow.amount ? !nonCash.greaterThan(total) : payReady)} onClick={pay}>
               {pending ? <><Loader2Icon className="animate-spin" /> Memproses...</> : <><PlayIcon /> Selesaikan transaksi</>}
             </Button>
           </div>

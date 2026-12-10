@@ -5,7 +5,8 @@ import { ArrowLeftIcon, PrinterIcon } from "lucide-react";
 import { requireContext, can } from "@/lib/session";
 import { getSaleDetail } from "@/modules/sales/list-queries";
 import { PAYMENT_METHODS } from "@/modules/sales/schemas";
-import { formatRupiah, sum } from "@/lib/money";
+import { formatRupiah, money, sum } from "@/lib/money";
+import { SettlePayment } from "@/components/receivables/settle-payment";
 import { businessDate, formatDateTime } from "@/lib/time";
 import { PageHeader } from "@/components/shared/page-header";
 import { Forbidden } from "@/components/shared/forbidden";
@@ -28,8 +29,12 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
   const tz = sale.outlet.timezone;
   const refunded = sum(sale.refunds.map((r) => r.amount));
   const sameDay = businessDate(new Date(), tz).getTime() === sale.businessDate.getTime();
-  const canVoid = can(ctx, "sale.void") && sale.status === "COMPLETED" && sameDay;
-  const canRefund = can(ctx, "sale.refund") && (sale.status === "COMPLETED" || sale.status === "PARTIALLY_REFUNDED");
+  const canVoidBase = (status: string, today: boolean) => can(ctx, "sale.void") && status === "COMPLETED" && today;
+  const due = money(sale.total).minus(sale.amountPaid).plus(sale.changeAmount);
+  const unpaid = sale.paymentStatus !== "PAID" && (sale.status === "COMPLETED" || sale.status === "PARTIALLY_REFUNDED");
+  const hasSettlements = sale.payments.some((p) => p.idempotencyKey);
+  const canVoidPaid = canVoidBase(sale.status, sameDay) && !hasSettlements;
+  const canRefund = can(ctx, "sale.refund") && sale.paymentStatus === "PAID" && (sale.status === "COMPLETED" || sale.status === "PARTIALLY_REFUNDED");
   const row = (label: string, value: string, strong = false) => (
     <div className={`flex justify-between ${strong ? "text-base font-semibold" : "text-muted-foreground"}`}><dt>{label}</dt><dd className="tabular-nums text-foreground">{value}</dd></div>
   );
@@ -42,7 +47,7 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
         description={`${formatDateTime(sale.completedAt ?? sale.createdAt, tz)} · Kasir ${sale.cashier.user.name}${sale.customer ? ` · Pelanggan ${sale.customer.name}` : ""}`}
         actions={
           <>
-            <SaleStatusBadge status={sale.status} />
+            <SaleStatusBadge status={sale.status} paymentStatus={sale.paymentStatus} />
             {sale.receiptToken && (
               <Button variant="outline" size="sm" asChild><a href={`/r/${sale.receiptToken}`} target="_blank" rel="noopener"><PrinterIcon /> Struk</a></Button>
             )}
@@ -96,18 +101,28 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
                 {!sale.roundingAmount.isZero() && row("Pembulatan", formatRupiah(sale.roundingAmount))}
                 {row("Total", formatRupiah(sale.total), true)}
                 <div className="my-2 border-t" />
-                {sale.payments.map((p) => row(`${PAYMENT_METHODS[p.method]}${p.reference ? ` (${p.reference})` : ""}`, formatRupiah(p.tendered ?? p.amount)))}
+                {sale.payments.filter((p) => !p.idempotencyKey).map((p) => row(`${PAYMENT_METHODS[p.method]}${p.reference ? ` (${p.reference})` : ""}`, formatRupiah(p.tendered ?? p.amount)))}
                 {sale.changeAmount.greaterThan(0) && row("Kembalian", formatRupiah(sale.changeAmount))}
+                {sale.payments.filter((p) => p.idempotencyKey).map((p) => row(`Pelunasan ${PAYMENT_METHODS[p.method]} ${formatDateTime(p.paidAt, tz)}`, formatRupiah(p.amount)))}
+                {unpaid && row("Sisa tagihan", formatRupiah(due), true)}
                 {refunded.greaterThan(0) && row("Sudah direfund", `- ${formatRupiah(refunded)}`)}
                 {can(ctx, "product.cost.view") && row("HPP", formatRupiah(sale.totalCost))}
               </dl>
               {sale.note && <p className="mt-3 text-sm text-muted-foreground">Catatan: {sale.note}</p>}
             </CardContent>
           </Card>
-          {(canVoid || canRefund) && (
+          {unpaid && can(ctx, "receivable.manage") && (
+            <Card>
+              <CardContent className="grid gap-2 text-sm">
+                <p>Transaksi bayar nanti. Sisa tagihan <span className="font-semibold">{formatRupiah(due)}</span>.</p>
+                <SettlePayment saleId={sale.id} number={sale.number} due={due.toFixed(2)} customerName={sale.customer?.name} />
+              </CardContent>
+            </Card>
+          )}
+          {(canVoidPaid || canRefund) && (
             <SaleActions
               saleId={sale.id}
-              canVoid={canVoid}
+              canVoid={canVoidPaid}
               canRefund={canRefund}
               items={sale.items.map((i) => ({
                 id: i.id, label: i.variantName ? `${i.productName} (${i.variantName})` : i.productName,
@@ -116,7 +131,7 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
               defaultMethod={sale.payments[0]?.method ?? "CASH"}
             />
           )}
-          {!canVoid && can(ctx, "sale.void") && sale.status === "COMPLETED" && !sameDay && (
+          {!canVoidPaid && !hasSettlements && can(ctx, "sale.void") && sale.status === "COMPLETED" && !sameDay && (
             <p className="text-xs text-muted-foreground">Transaksi hari sebelumnya tidak bisa dibatalkan; gunakan refund.</p>
           )}
         </div>

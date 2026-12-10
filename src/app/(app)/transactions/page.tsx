@@ -88,7 +88,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
                     <TableCell>{s.cashier.user.name}</TableCell>
                     <TableCell className="text-muted-foreground">{[...new Set(s.payments.map((p) => PAYMENT_METHODS[p.method]))].join(" + ")}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{formatRupiah(s.total)}</TableCell>
-                    <TableCell className="pr-5"><SaleStatusBadge status={s.status} /></TableCell>
+                    <TableCell className="pr-5"><SaleStatusBadge status={s.status} paymentStatus={s.paymentStatus} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

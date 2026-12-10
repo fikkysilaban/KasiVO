@@ -58,11 +58,14 @@ export function Receipt({ sale, width }: { sale: ReceiptData; width: 58 | 80 }) 
       <hr className="my-2 border-dashed border-black" />
       {s.payments.map((p) => (
         <div key={p.id}>
-          <Line label={PAYMENT_METHODS[p.method]} value={formatRupiah(p.tendered ?? p.amount)} />
+          <Line label={p.idempotencyKey ? `Pelunasan ${PAYMENT_METHODS[p.method]}` : PAYMENT_METHODS[p.method]} value={formatRupiah(p.tendered ?? p.amount)} />
           {p.reference && <div>  Ref: {p.reference}</div>}
         </div>
       ))}
       {s.changeAmount.greaterThan(0) && <Line label="Kembalian" value={formatRupiah(s.changeAmount)} />}
+      {s.paymentStatus !== "PAID" && s.status !== "VOIDED" && (
+        <Line label={s.paymentStatus === "UNPAID" ? "BELUM DIBAYAR" : "SISA TAGIHAN"} value={formatRupiah(s.total.minus(s.amountPaid).plus(s.changeAmount))} bold />
+      )}
       <hr className="my-2 border-dashed border-black" />
       <footer className="text-center">
         <div className="whitespace-pre-line">{s.tenant.settings?.receiptFooter ?? "Terima kasih atas kunjungan Anda"}</div>

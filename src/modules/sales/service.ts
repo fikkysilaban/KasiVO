@@ -11,7 +11,7 @@ import { findOpenShift } from "@/modules/shifts/service";
 import { calculateSale, settlePayments } from "./calc";
 import type { CheckoutInput } from "./schemas";
 
-const SALE_RESULT = { id: true, number: true, receiptToken: true, total: true, changeAmount: true } as const;
+const SALE_RESULT = { id: true, number: true, receiptToken: true, total: true, changeAmount: true, amountPaid: true, paymentStatus: true } as const;
 
 const asUserError = (fn: () => unknown) => {
   try {
@@ -41,6 +41,7 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       const shift = await findOpenShift(tx, ctx);
       if (!shift) throw new UserError("Buka shift kasir terlebih dahulu");
 
+      if (input.payLater && !ctx.permissions.has("pos.sale.paylater")) throw new UserError("Anda tidak punya izin transaksi bayar nanti");
       if (input.customerId) {
         const c = await tx.customer.findFirst({ where: { id: input.customerId, tenantId: ctx.tenantId, deletedAt: null }, select: { id: true } });
         if (!c) throw new UserError("Pelanggan tidak ditemukan. Pilih ulang pelanggan.");
@@ -81,7 +82,9 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       if (hasDiscount && !ctx.permissions.has("pos.discount.unlimited") && calc.discountPercent.greaterThan(maxPct))
         throw new UserError(`Diskon melebihi batas ${maxPct.toString()}% untuk peran Anda`);
 
-      const settled = asUserError(() => settlePayments(calc.total, input.payments)) as ReturnType<typeof settlePayments>;
+      const settled = asUserError(() => settlePayments(calc.total, input.payments, { allowPartial: input.payLater })) as ReturnType<typeof settlePayments>;
+      const paidNet = settled.amountPaid.minus(settled.change);
+      const paymentStatus = paidNet.greaterThanOrEqualTo(calc.total) ? "PAID" : paidNet.greaterThan(0) ? "PARTIAL" : "UNPAID";
       const now = new Date();
       const { number, businessDate } = await nextDocumentNumber(tx, {
         tenantId: ctx.tenantId, outletId: outlet.id, outletCode: outlet.code, type: "SALE", timezone: outlet.timezone, now,
@@ -91,7 +94,7 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
         data: {
           tenantId: ctx.tenantId, outletId: outlet.id, shiftId: shift.id, cashierId: ctx.membershipId, number,
           customerId: input.customerId ?? null,
-          idempotencyKey: input.idempotencyKey, status: "COMPLETED", paymentStatus: "PAID", businessDate,
+          idempotencyKey: input.idempotencyKey, status: "COMPLETED", paymentStatus, businessDate,
           subtotal: calc.subtotal.toFixed(2), discountType: input.discount?.type ?? null, discountValue: input.discount?.value ?? null,
           discountAmount: calc.orderDiscountAmount.toFixed(2),
           taxMode: outlet.taxMode, taxName: outlet.taxMode === "NONE" ? null : outlet.taxName, taxRate: outlet.taxRate,
@@ -112,7 +115,7 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
           },
           payments: {
             create: settled.payments.map((p) => ({
-              method: p.method, amount: p.amount.toFixed(2), tendered: p.tendered?.toFixed(2) ?? null, reference: p.reference, paidAt: now,
+              method: p.method, amount: p.amount.toFixed(2), tendered: p.tendered?.toFixed(2) ?? null, reference: p.reference, paidAt: now, shiftId: shift.id,
             })),
           },
         },
@@ -133,7 +136,7 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       await tx.auditLog.create({
         data: {
           tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: "sale.create", entityType: "Sale", entityId: sale.id,
-          after: { number, total: calc.total.toFixed(2), items: input.items.length, payments: settled.payments.map((p) => p.method) },
+          after: { number, total: calc.total.toFixed(2), items: input.items.length, payments: settled.payments.map((p) => p.method), ...(paymentStatus !== "PAID" ? { paymentStatus, due: calc.total.minus(paidNet).toFixed(2) } : {}) },
         },
       });
       return { ...sale, duplicate: false };

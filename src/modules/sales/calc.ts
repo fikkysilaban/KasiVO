@@ -88,8 +88,8 @@ export type PaymentInput = { method: "CASH" | "CARD" | "BANK_TRANSFER" | "EWALLE
  * Settles payments against the total (POS-06..08). Non-cash amounts are exact; at most one cash
  * payment covers the remainder, and change comes only from cash.
  */
-export function settlePayments(total: Money, payments: PaymentInput[]) {
-  if (!payments.length) throw new Error("Pilih metode pembayaran");
+export function settlePayments(total: Money, payments: PaymentInput[], opts: { allowPartial?: boolean } = {}) {
+  if (!payments.length && !opts.allowPartial) throw new Error("Pilih metode pembayaran");
   const cash = payments.filter((p) => p.method === "CASH");
   if (cash.length > 1) throw new Error("Pembayaran tunai hanya boleh satu kali");
   const nonCash = payments.filter((p) => p.method !== "CASH").map((p) => {
@@ -103,11 +103,17 @@ export function settlePayments(total: Money, payments: PaymentInput[]) {
   const result = [...nonCash];
   let change = money(0);
   if (cash.length) {
-    const tendered = round(cash[0].tendered ?? cash[0].amount ?? remaining);
-    if (tendered.lessThan(remaining)) throw new Error("Uang yang diterima kurang");
-    change = tendered.minus(remaining);
-    if (remaining.greaterThan(0)) result.unshift({ method: "CASH", amount: remaining, tendered, reference: null });
-  } else if (remaining.greaterThan(0)) {
+    // Pay later: an empty cash field means no down payment, never "exact amount".
+    const tendered = round(cash[0].tendered ?? cash[0].amount ?? (opts.allowPartial ? 0 : remaining));
+    if (tendered.isNegative()) throw new Error("Uang yang diterima tidak valid");
+    if (tendered.lessThan(remaining)) {
+      if (!opts.allowPartial) throw new Error("Uang yang diterima kurang");
+      if (tendered.greaterThan(0)) result.unshift({ method: "CASH", amount: tendered, tendered, reference: null });
+    } else {
+      change = tendered.minus(remaining);
+      if (remaining.greaterThan(0)) result.unshift({ method: "CASH", amount: remaining, tendered, reference: null });
+    }
+  } else if (remaining.greaterThan(0) && !opts.allowPartial) {
     throw new Error("Pembayaran kurang dari total belanja");
   }
   return { payments: result, amountPaid: sum(result.map((p) => p.amount)).plus(change), change };

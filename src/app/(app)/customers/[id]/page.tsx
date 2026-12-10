@@ -36,6 +36,9 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         <StatCard label="Total belanja" value={formatRupiah(stats.spend)} hint="Setelah refund" icon={ShoppingBagIcon} />
         <StatCard label="Belum dibayar" value={formatRupiah(stats.due)} icon={WalletIcon} />
       </div>
+      {Number(stats.due) > 0 && can(ctx, "receivable.manage") && (
+        <Button variant="outline" asChild className="w-fit"><Link href={`/receivables?customer=${c.id}`}>Lihat dan lunasi piutang {c.name}</Link></Button>
+      )}
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <CustomerForm canEdit={can(ctx, "customer.manage")} initial={{ id: c.id, name: c.name, phone: c.phone ?? "", email: c.email ?? "", address: c.address ?? "", note: c.note ?? "" }} />
         <Card className="h-fit">

@@ -37,7 +37,7 @@ export async function listSales(ctx: AppContext, f: SaleFilter) {
     prisma.sale.findMany({
       where, orderBy: { createdAt: "desc" }, skip: (page - 1) * SALE_PAGE_SIZE, take: SALE_PAGE_SIZE,
       select: {
-        id: true, number: true, status: true, total: true, createdAt: true,
+        id: true, number: true, status: true, paymentStatus: true, total: true, createdAt: true,
         cashier: { select: { user: { select: { name: true } } } },
       customer: { select: { id: true, name: true } },
         payments: { select: { method: true } },
@@ -59,11 +59,14 @@ export async function getSaleDetail(ctx: AppContext, id: string) {
     select: {
       id: true, number: true, status: true, businessDate: true, createdAt: true, completedAt: true, voidReason: true, voidedAt: true, note: true,
       subtotal: true, discountAmount: true, discountType: true, discountValue: true, taxMode: true, taxName: true, taxRate: true, taxAmount: true,
-      serviceCharge: true, roundingAmount: true, total: true, totalCost: true, changeAmount: true, receiptToken: true,
+      serviceCharge: true, roundingAmount: true, total: true, totalCost: true, changeAmount: true, amountPaid: true, paymentStatus: true, receiptToken: true,
       cashier: { select: { user: { select: { name: true } } } },
       customer: { select: { id: true, name: true } },
       items: { orderBy: { id: "asc" }, select: { id: true, productName: true, variantName: true, sku: true, quantity: true, quantityRefunded: true, unitPrice: true, discountAmount: true, lineTotal: true, note: true } },
-      payments: { orderBy: { paidAt: "asc" }, select: { id: true, method: true, amount: true, tendered: true, reference: true } },
+      payments: {
+        orderBy: { paidAt: "asc" },
+        select: { id: true, method: true, amount: true, tendered: true, reference: true, paidAt: true, idempotencyKey: true, note: true, receivedBy: { select: { user: { select: { name: true } } } } },
+      },
       refunds: {
         orderBy: { createdAt: "asc" },
         select: { id: true, number: true, amount: true, method: true, reason: true, restock: true, createdAt: true, createdBy: { select: { user: { select: { name: true } } } }, items: { select: { saleItemId: true, quantity: true } } },

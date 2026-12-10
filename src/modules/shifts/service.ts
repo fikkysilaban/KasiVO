@@ -18,7 +18,7 @@ export function findOpenShift(db: Db, ctx: Pick<AppContext, "tenantId" | "active
 export async function expectedCash(db: Db, shift: { id: string; openingCash: Prisma.Decimal }) {
   const [cashIn] = await db.$queryRaw<{ total: Prisma.Decimal | null }[]>`
     SELECT sum(p.amount) AS total FROM "SalePayment" p JOIN "Sale" s ON s.id = p."saleId"
-    WHERE s."shiftId" = ${shift.id} AND p.method = 'CASH' AND p.status = 'SUCCEEDED' AND s.status <> 'VOIDED'`;
+    WHERE p."shiftId" = ${shift.id} AND p.method = 'CASH' AND p.status = 'SUCCEEDED' AND s.status <> 'VOIDED'`;
   const [cashOut] = await db.$queryRaw<{ total: Prisma.Decimal | null }[]>`
     SELECT sum(r."amount") AS total FROM "Refund" r WHERE r."shiftId" = ${shift.id} AND r.method = 'CASH'`;
   return money(shift.openingCash).plus(cashIn.total ?? 0).minus(cashOut.total ?? 0);

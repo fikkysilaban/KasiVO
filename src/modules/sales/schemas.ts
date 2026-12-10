@@ -32,10 +32,14 @@ export const checkoutSchema = z.object({
         reference: optionalText(100),
       }),
     )
-    .min(1, "Pilih metode pembayaran")
     .max(5),
   note: optionalText(500),
   customerId: z.string().min(1).max(64).nullable().optional(),
+  /** Bayar nanti (kasbon): the sale may be unpaid or partly paid; needs a customer. */
+  payLater: z.boolean().optional().default(false),
+}).superRefine((v, c) => {
+  if (!v.payLater && v.payments.length === 0) c.addIssue({ code: "custom", path: ["payments"], message: "Pilih metode pembayaran" });
+  if (v.payLater && !v.customerId) c.addIssue({ code: "custom", path: ["customerId"], message: "Pilih pelanggan untuk transaksi bayar nanti" });
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -54,3 +58,14 @@ export const refundSchema = z.object({
 });
 
 export type RefundInput = z.infer<typeof refundSchema>;
+
+/** Settlement of a pay-later sale (piutang). */
+export const salePaymentSchema = z.object({
+  saleId: z.string().min(1),
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/, "Kunci transaksi tidak valid"),
+  method: z.enum(Object.keys(PAYMENT_METHODS) as [keyof typeof PAYMENT_METHODS, ...(keyof typeof PAYMENT_METHODS)[]]),
+  amount: rupiahString("Nominal"),
+  reference: optionalText(100),
+  note: optionalText(300),
+});
+export type SalePaymentInput = z.infer<typeof salePaymentSchema>;

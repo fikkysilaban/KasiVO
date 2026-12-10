@@ -65,3 +65,25 @@ describe("settlePayments", () => {
     expect(() => settlePayments(money("10000"), [{ method: "CARD", amount: "12000" }])).toThrow("melebihi");
   });
 });
+
+describe("settlePayments with pay later", () => {
+  it("allows no payment at all", () => {
+    const r = settlePayments(money("30000"), [], { allowPartial: true });
+    expect(r.payments).toEqual([]);
+    expect(r.amountPaid.toFixed(2)).toBe("0.00");
+  });
+  it("records a cash down payment without change", () => {
+    const r = settlePayments(money("30000"), [{ method: "CASH", tendered: "10000" }], { allowPartial: true });
+    expect(r.payments.map((p) => p.amount.toFixed(0))).toEqual(["10000"]);
+    expect(r.change.toFixed(0)).toBe("0");
+  });
+  it("still gives change when cash covers everything", () => {
+    const r = settlePayments(money("30000"), [{ method: "QRIS", amount: "5000" }, { method: "CASH", tendered: "50000" }], { allowPartial: true });
+    expect(r.change.toFixed(0)).toBe("25000");
+    expect(r.amountPaid.minus(r.change).toFixed(0)).toBe("30000");
+  });
+  it("treats an empty cash field as no down payment", () => {
+    const r = settlePayments(money("30000"), [{ method: "CASH" }], { allowPartial: true });
+    expect(r.payments).toEqual([]);
+  });
+});
