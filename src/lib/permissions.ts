@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   "sale.view.own": "Melihat transaksi sendiri",
   "sale.void": "Membatalkan transaksi",
   "sale.refund": "Memproses pengembalian dana",
+  "shift.manage": "Melihat dan menutup shift semua kasir",
   "product.view": "Melihat produk",
   "product.manage": "Mengelola produk dan kategori",
   "product.cost.view": "Melihat harga beli",
@@ -44,7 +45,7 @@ export const SYSTEM_ROLES: Record<SystemRoleKey, { name: string; permissions: Pe
     permissions: [
       "dashboard.view", "report.view", "report.export",
       "pos.sale.create", "pos.discount.apply", "pos.discount.unlimited",
-      "sale.view.all", "sale.void", "sale.refund",
+      "sale.view.all", "sale.void", "sale.refund", "shift.manage",
       "product.view", "product.manage", "product.cost.view",
       "inventory.view", "inventory.manage", "supplier.manage", "purchase.manage",
       "customer.view", "customer.manage", "expense.manage", "settings.view",

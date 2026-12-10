@@ -85,3 +85,17 @@
     font-feature-settings: "cv11", "ss01";
   }
 }
+
+/* Receipt printing (POS-12): only the receipt, no browser margins. */
+@media print {
+  .no-print,
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  @page {
+    margin: 0;
+  }
+  body {
+    background: white;
+  }
+}

@@ -22,7 +22,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     items: [
       { title: "Dasbor", href: "/dashboard", ready: true, icon: LayoutDashboard, permission: "dashboard.view", phase: 1 },
-      { title: "Kasir", href: "/pos", icon: ShoppingCart, permission: "pos.sale.create", phase: 2 },
+      { title: "Kasir", href: "/pos", ready: true, icon: ShoppingCart, permission: "pos.sale.create", phase: 2 },
     ],
   },
   {

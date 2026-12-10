@@ -36,4 +36,9 @@ export const ACTION_LABELS: Record<string, string> = {
   "stock.in": "Mencatat stok masuk",
   "stock.out": "Mencatat stok keluar",
   "stock.adjustment.post": "Memposting stok opname",
+  "sale.create": "Mencatat penjualan",
+  "sale.void": "Membatalkan transaksi",
+  "sale.refund": "Memproses refund",
+  "shift.open": "Membuka shift kasir",
+  "shift.close": "Menutup shift kasir",
 };

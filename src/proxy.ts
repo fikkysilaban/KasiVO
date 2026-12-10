@@ -10,6 +10,8 @@ export function proxy(request: NextRequest) {
   const hasSession = Boolean(getSessionCookie(request));
   const { pathname } = request.nextUrl;
   const isAuthPage = pathname === "/login" || pathname === "/register";
+  // Public receipt links (/r/<token>) are shared with customers and need no login.
+  if (pathname.startsWith("/r/")) return NextResponse.next();
 
   if (!hasSession && !isAuthPage) {
     const url = new URL("/login", request.url);
