@@ -95,5 +95,5 @@ Order: products → inventory → POS checkout → receipts → transactions/ref
 - Held carts live in the browser (localStorage) of that device; they are not shared between cashiers or devices.
 - Void is limited to the same business day; older sales use refund. Approval is by permission (`sale.void`), no PIN prompt yet.
 - Right after saving a form, a tab click can occasionally be ignored while the page refreshes; clicking again works.
-- Product image upload is untested against a real Blob store until the preview has one connected.
+- Product images: Blob store "gambar-produk" (public) connected to kasi-vo on 2026-12-10; upload confirmed working by the owner.
 
