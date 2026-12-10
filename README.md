@@ -28,3 +28,9 @@ npm run dev                 # http://localhost:3000
 ## Docs
 - SRS: https://claude.ai/artifact/QLp1gRvW5HF99cy4UrgjYK
 - Progress log: `docs/PROGRESS.md`
+
+## Deploy to Vercel
+1. Import the GitHub repo in Vercel (framework: Next.js). Functions run in `sin1` (Singapore), set in `vercel.json`.
+2. Environment variable: `BETTER_AUTH_SECRET` (random, 32+ characters). Set `BETTER_AUTH_URL` only for the production domain.
+3. Storage → create a Neon Postgres database (region Singapore) and connect it to the project; it sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+4. Redeploy. The `vercel-build` script runs `prisma migrate deploy` before `next build`.

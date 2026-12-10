@@ -9,8 +9,16 @@ import { prisma } from "./db";
  * - Built-in rate limiting, stricter on sign-in (AUTH-08, SEC-08).
  * Tenant, role and outlet resolution happens in `session.ts`, not here.
  */
+// On Vercel previews the URL changes per deployment, so trust Vercel's own hostnames.
+const vercelOrigins = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL]
+  .filter((h): h is string => Boolean(h))
+  .map((h) => `https://${h}`);
+
 export const auth = betterAuth({
   appName: "KasiVO",
+  // Explicit in production (BETTER_AUTH_URL); otherwise derived from the request.
+  baseURL: process.env.BETTER_AUTH_URL || undefined,
+  trustedOrigins: vercelOrigins,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
