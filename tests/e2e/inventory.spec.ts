@@ -31,6 +31,7 @@ test("stock in, stock out, stock count and history", async ({ page }) => {
   const picker = page.getByLabel("Cari atau scan produk").filter({ visible: true });
   // Retry until the client component has hydrated and picks up the scan.
   await expect(async () => {
+    if (await page.getByLabel("Jumlah Beras Pandan 5kg").filter({ visible: true }).isVisible()) return;
     await picker.fill("8991234567890");
     await picker.press("Enter");
     await expect(page.getByLabel("Jumlah Beras Pandan 5kg").filter({ visible: true })).toBeVisible({ timeout: 1000 });
@@ -43,6 +44,7 @@ test("stock in, stock out, stock count and history", async ({ page }) => {
   // Stock out more than available is refused
   await page.getByRole("link", { name: "Stok keluar" }).click();
   await expect(async () => {
+    if (await page.getByLabel("Jumlah Beras Pandan 5kg").filter({ visible: true }).isVisible()) return;
     await picker.fill("beras");
     await page.getByRole("option").filter({ visible: true }).first().click({ timeout: 1000 });
     await expect(page.getByLabel("Jumlah Beras Pandan 5kg").filter({ visible: true })).toBeVisible({ timeout: 1000 });

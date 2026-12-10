@@ -1,9 +1,10 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { toActionError } from "@/lib/action";
+import { toActionError, type ActionState } from "@/lib/action";
 import { requirePermission } from "@/lib/session";
-import { checkoutSchema } from "./schemas";
+import { checkoutSchema, refundSchema, voidSchema } from "./schemas";
 import { checkout } from "./service";
+import { refundSale, voidSale } from "./after-sale";
 
 export type CheckoutResult =
   | { ok: true; saleId: string; number: string; receiptToken: string | null; total: string; change: string }
@@ -21,5 +22,34 @@ export async function checkoutAction(payload: unknown): Promise<CheckoutResult> 
     const e = toActionError(err);
     const first = e?.fieldErrors ? Object.values(e.fieldErrors).flat().find(Boolean) : undefined;
     return { ok: false, message: first ?? e?.message ?? "Terjadi kesalahan" };
+  }
+}
+
+
+export async function voidSaleAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requirePermission("sale.void");
+    const input = voidSchema.parse(Object.fromEntries(formData));
+    await voidSale(ctx, input);
+    revalidatePath(`/transactions/${input.saleId}`);
+    revalidatePath("/transactions");
+    revalidatePath("/dashboard");
+    return { ok: true, message: "Transaksi dibatalkan dan stok dikembalikan" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function refundSaleAction(payload: unknown): Promise<ActionState> {
+  try {
+    const ctx = await requirePermission("sale.refund");
+    const input = refundSchema.parse(payload);
+    const r = await refundSale(ctx, input);
+    revalidatePath(`/transactions/${input.saleId}`);
+    revalidatePath("/transactions");
+    revalidatePath("/dashboard");
+    return { ok: true, message: `Refund ${r.number} berhasil` };
+  } catch (err) {
+    return toActionError(err);
   }
 }

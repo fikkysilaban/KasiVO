@@ -38,3 +38,18 @@ export const checkoutSchema = z.object({
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
+
+export const voidSchema = z.object({ saleId: z.string().min(1), reason: z.string().trim().min(5, "Alasan minimal 5 karakter").max(300) });
+
+export const refundSchema = z.object({
+  saleId: z.string().min(1),
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9-]{16,64}$/, "Kunci transaksi tidak valid"),
+  reason: z.string().trim().min(5, "Alasan minimal 5 karakter").max(300),
+  method: z.enum(Object.keys(PAYMENT_METHODS) as [keyof typeof PAYMENT_METHODS, ...(keyof typeof PAYMENT_METHODS)[]]),
+  restock: z.boolean().default(true),
+  items: z
+    .array(z.object({ saleItemId: z.string().min(1), quantity: quantityString("Jumlah refund") }))
+    .min(1, "Pilih minimal satu barang yang dikembalikan"),
+});
+
+export type RefundInput = z.infer<typeof refundSchema>;

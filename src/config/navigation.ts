@@ -28,8 +28,8 @@ export const NAVIGATION: NavGroup[] = [
   {
     title: "Penjualan",
     items: [
-      { title: "Transaksi", href: "/transactions", icon: Receipt, permission: "sale.view.own", phase: 2 },
-      { title: "Shift Kasir", href: "/shifts", icon: ClipboardList, permission: "pos.sale.create", phase: 2 },
+      { title: "Transaksi", href: "/transactions", ready: true, icon: Receipt, permission: "sale.view.own", phase: 2 },
+      { title: "Shift Kasir", href: "/shifts", ready: true, icon: ClipboardList, permission: "pos.sale.create", phase: 2 },
     ],
   },
   {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BanknoteIcon, PackageIcon, ReceiptIcon, ShoppingBasketIcon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react";
+import { redirect } from "next/navigation";
 import { requireContext, can } from "@/lib/session";
 import { getDashboard } from "@/modules/dashboard/queries";
 import { formatRupiah } from "@/lib/money";
@@ -24,7 +25,11 @@ const STATUS: Record<string, { label: string; variant: "success" | "warning" | "
 
 export default async function DashboardPage() {
   const ctx = await requireContext();
-  if (!can(ctx, "dashboard.view")) return <Forbidden />;
+  if (!can(ctx, "dashboard.view")) {
+    // Cashiers have no dashboard; send them straight to the POS.
+    if (can(ctx, "pos.sale.create")) redirect("/pos");
+    return <Forbidden />;
+  }
   const d = await getDashboard(ctx);
   const noSales = d.trend.every((t) => t.transactions === 0);
 

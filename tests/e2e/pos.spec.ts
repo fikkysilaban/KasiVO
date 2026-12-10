@@ -60,7 +60,7 @@ test("sell with the POS and print a receipt", async ({ page, context }) => {
   await search.fill("1111");
   await search.press("Enter");
   await expect(page.getByLabel("Jumlah Kopi Susu Aren")).toHaveValue("2");
-  await page.getByRole("button", { name: /^Croissant/ }).click();
+  await page.getByRole("region", { name: "Daftar produk" }).getByRole("button", { name: /^Croissant/ }).click();
   await page.getByRole("button", { name: /Coklat/ }).click();
   await expect(page.getByRole("button", { name: "Bayar Rp 60.000" })).toBeVisible();
 
@@ -94,4 +94,76 @@ test("sell with the POS and print a receipt", async ({ page, context }) => {
   // Stock deducted
   await page.goto("/inventory?q=kopi");
   await expect(page.getByRole("cell", { name: "8 pcs" })).toBeVisible();
+});
+
+test("void and refund from the transaction detail, then close the shift", async ({ page }) => {
+  const t = `${tag}b`;
+  await page.goto("/register");
+  await page.getByLabel("Nama usaha").fill(`Toko Refund ${t}`);
+  await page.getByLabel("Nama outlet pertama").fill("Pusat");
+  await page.getByLabel("Nama Anda").fill("Pemilik Refund");
+  await page.getByLabel("Email").fill(`refund-${t}@e2e.kasivo.local`);
+  await page.getByLabel("Kata sandi").fill("rahasia-refund-1");
+  await page.getByRole("button", { name: "Daftar dan mulai" }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+
+  await page.goto("/products/new");
+  await page.getByLabel("Nama produk").fill("Pulsa 10rb");
+  await page.getByLabel("Harga jual").fill("12000");
+  await page.getByLabel("Lacak stok").uncheck();
+  await page.getByRole("button", { name: "Simpan produk" }).click();
+  await expect(page).toHaveURL(/\/products\?saved=/);
+
+  await page.goto("/pos");
+  await page.getByLabel("Modal kas awal (Rp)").fill("100000");
+  await page.getByRole("button", { name: "Buka shift" }).click();
+  const sell = async (times: number) => {
+    for (let i = 0; i < times; i++) {
+      const qtyBox = page.getByLabel("Jumlah Pulsa 10rb");
+      await expect(async () => {
+        if ((await qtyBox.count()) && (await qtyBox.inputValue()) === String(i + 1)) return;
+        await page.getByRole("region", { name: "Daftar produk" }).getByRole("button", { name: /^Pulsa 10rb/ }).click();
+        await expect(qtyBox).toHaveValue(String(i + 1), { timeout: 1000 });
+      }).toPass();
+    }
+    await page.getByRole("button", { name: /^Bayar Rp/ }).click();
+    await page.getByRole("button", { name: "Uang pas" }).click();
+    await page.getByRole("button", { name: "Selesaikan transaksi" }).click();
+    await expect(page.getByText("Transaksi berhasil")).toBeVisible();
+    await page.getByRole("button", { name: "Tutup" }).click();
+  };
+  await sell(1);
+  await sell(2);
+
+  // Void the first sale
+  await page.goto("/transactions");
+  await page.getByRole("link", { name: /\/0001$/ }).click();
+  await page.getByRole("button", { name: "Batalkan" }).click();
+  await page.getByLabel("Alasan pembatalan").fill("Salah input transaksi");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Batalkan transaksi" }).click();
+  await expect(page.getByText("Transaksi dibatalkan dan stok dikembalikan")).toBeVisible();
+  await expect(page.getByText("Dibatalkan", { exact: true }).first()).toBeVisible();
+
+  // Refund one unit of the second sale in cash
+  await page.goto("/transactions");
+  await page.getByRole("link", { name: /\/0002$/ }).click();
+  await page.getByRole("button", { name: "Refund" }).click();
+  await page.getByLabel("Jumlah refund Pulsa 10rb").fill("1");
+  await page.getByLabel("Alasan").fill("Nomor tujuan salah");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Proses refund" }).click();
+  await expect(page.getByText(/Refund RFD\/OUT1\/\d{8}\/0001 berhasil/)).toBeVisible();
+  await expect(page.locator("[data-slot=badge]", { hasText: "Refund sebagian" }).filter({ visible: true })).toBeVisible();
+  await page.screenshot({ path: "test-results/transaction-detail.png", fullPage: true });
+
+  // Close the shift: 100.000 + 24.000 − 12.000 = 112.000 expected
+  await page.goto("/shifts");
+  await expect(page.getByText("Rp 112.000")).toBeVisible();
+  await page.getByLabel("Uang tunai di laci (Rp)").fill("110000");
+  page.once("dialog", (d) => d.accept());
+  await page.getByRole("button", { name: "Tutup shift" }).click();
+  await expect(page.getByText("Shift ditutup")).toBeVisible();
+  await expect(page.getByText("-Rp 2.000")).toBeVisible();
+  await page.screenshot({ path: "test-results/shifts.png", fullPage: true });
 });

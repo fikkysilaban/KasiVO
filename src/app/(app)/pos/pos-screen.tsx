@@ -264,6 +264,7 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
               toast.success("Transaksi ditahan");
             }}><PauseIcon /> Tahan</Button>
             <Button variant="ghost" size="sm" disabled={!lines.length} onClick={resetSale} aria-label="Kosongkan keranjang"><Trash2Icon /></Button>
+            <Button variant="ghost" size="sm" asChild><Link href="/shifts">Shift</Link></Button>
           </div>
         </div>
 

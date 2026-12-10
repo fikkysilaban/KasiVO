@@ -64,8 +64,9 @@ test("register, manage users, enforce permissions", async ({ page }) => {
   // Cashier: no settings menu, settings pages forbidden
   await page.getByLabel("Kata sandi").fill(cashier.password);
   await page.getByRole("button", { name: "Masuk" }).click();
-  await expect(page).toHaveURL(/\/dashboard/);
-  await expect(page.getByText("Anda tidak memiliki akses ke halaman ini")).toBeVisible();
+  // Cashiers land on the POS (shift must be opened first)
+  await expect(page).toHaveURL(/\/pos/);
+  await expect(page.getByRole("button", { name: "Buka shift" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Pengguna & Akses" })).toHaveCount(0);
   await page.goto("/settings/users");
   await expect(page.getByText("Anda tidak memiliki akses ke halaman ini")).toBeVisible();

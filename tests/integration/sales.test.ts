@@ -3,6 +3,7 @@ import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db";
+import { money } from "@/lib/money";
 import type { AppContext } from "@/lib/session";
 import { SYSTEM_ROLES, type SystemRoleKey } from "@/lib/permissions";
 import { createCredentialUser, registerBusiness } from "@/modules/tenancy/service";
@@ -11,7 +12,8 @@ import { productSchema } from "@/modules/catalog/schemas";
 import { stockIn } from "@/modules/inventory/service";
 import { stockInSchema } from "@/modules/inventory/schemas";
 import { checkout } from "@/modules/sales/service";
-import { checkoutSchema } from "@/modules/sales/schemas";
+import { checkoutSchema, refundSchema } from "@/modules/sales/schemas";
+import { refundSale, voidSale } from "@/modules/sales/after-sale";
 import { closeShift, openShift } from "@/modules/shifts/service";
 
 const tag = randomBytes(4).toString("hex");
@@ -48,6 +50,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.refund.deleteMany({ where: { tenantId } });
   await prisma.sale.deleteMany({ where: { tenantId } });
   await prisma.cashierShift.deleteMany({ where: { tenantId } });
   await prisma.stockMovement.deleteMany({ where: { tenantId } });
@@ -126,5 +129,49 @@ describe("checkout", () => {
     const closed = await closeShift(cashier, { shiftId: shift.id, countedCash: "286000.00" });
     expect([closed.expectedCash?.toFixed(0), closed.difference?.toFixed(0)]).toEqual(["286200", "-200"]);
     await expect(closeShift(cashier, { shiftId: shift.id, countedCash: "0" })).rejects.toThrow("sudah ditutup");
+  });
+});
+
+describe("void and refund", () => {
+  it("voids a same-day sale once and returns stock", async () => {
+    await openShift(cashier, "0");
+    const before = await level();
+    const r = await sale(cashier, { items: [{ variantId: kopi, quantity: "2" }] });
+    expect(await level()).toBe(String(Number(before) - 2));
+    await voidSale(owner, { saleId: r.id, reason: "Salah input pesanan" });
+    expect(await level()).toBe(before);
+    const s = await prisma.sale.findUniqueOrThrow({ where: { id: r.id } });
+    expect(s.status).toBe("VOIDED");
+    await expect(voidSale(owner, { saleId: r.id, reason: "Salah input pesanan" })).rejects.toThrow("sudah dibatalkan");
+  });
+
+  it("refunds partially then fully, prorating order discount and reconciling to the total", async () => {
+    const before = await level();
+    // 3 × 18.000 + 1 × 5.000 = 59.000 − 9.000 discount = 50.000
+    const r = await sale(owner, { items: [{ variantId: kopi, quantity: "3" }, { variantId: jasa, quantity: "1" }], discount: { type: "FIXED", value: "9000" } });
+    const items = await prisma.saleItem.findMany({ where: { saleId: r.id }, orderBy: { id: "asc" } });
+    const kopiItem = items.find((i) => i.variantId === kopi)!;
+    const jasaItem = items.find((i) => i.variantId === jasa)!;
+    const key = randomUUID();
+    const body = refundSchema.parse({ saleId: r.id, idempotencyKey: key, reason: "Kopi tumpah", method: "CASH", restock: false, items: [{ saleItemId: kopiItem.id, quantity: "1" }] });
+    const first = await refundSale(owner, body);
+    expect(first.amount.toFixed(2)).toBe("15254.24"); // 50.000 × 54.000/59.000 / 3
+    expect((await refundSale(owner, body)).id).toBe(first.id); // idempotent
+    expect(await level()).toBe(String(Number(before) - 3)); // no restock
+    expect((await prisma.sale.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("PARTIALLY_REFUNDED");
+    await expect(refundSale(owner, refundSchema.parse({ ...body, idempotencyKey: randomUUID(), items: [{ saleItemId: kopiItem.id, quantity: "3" }] }))).rejects.toThrow("melebihi sisa");
+
+    const last = await refundSale(owner, refundSchema.parse({
+      saleId: r.id, idempotencyKey: randomUUID(), reason: "Batal semua", method: "QRIS", restock: true,
+      items: [{ saleItemId: kopiItem.id, quantity: "2" }, { saleItemId: jasaItem.id, quantity: "1" }],
+    }));
+    expect(money(first.amount).plus(last.amount).toFixed(2)).toBe("50000.00");
+    expect(last.number).toMatch(/^RFD\/OUT1\/\d{8}\/0002$/);
+    expect(await level()).toBe(String(Number(before) - 1)); // 2 restocked
+    expect((await prisma.sale.findUniqueOrThrow({ where: { id: r.id } })).status).toBe("REFUNDED");
+    // Cash refund reduces the owner's drawer
+    const shift = await prisma.cashierShift.findFirstOrThrow({ where: { cashierId: owner.membershipId, status: "OPEN" } });
+    const refundRow = await prisma.refund.findUniqueOrThrow({ where: { id: first.id } });
+    expect(refundRow.shiftId).toBe(shift.id);
   });
 });
