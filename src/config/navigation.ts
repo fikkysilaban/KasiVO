@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3, Boxes, HandCoins, Building2, ClipboardList, LayoutDashboard, Package, Receipt, ScrollText,
+  BarChart3, Boxes, HandCoins, PackagePlus, Building2, ClipboardList, LayoutDashboard, Package, Receipt, ScrollText,
   ShoppingCart, Truck, Users, UserRound, Wallet, Store,
 } from "lucide-react";
 import type { PermissionKey } from "@/lib/permissions";
@@ -38,12 +38,13 @@ export const NAVIGATION: NavGroup[] = [
     items: [
       { title: "Produk", href: "/products", ready: true, icon: Package, permission: "product.view", phase: 2 },
       { title: "Inventori", href: "/inventory", ready: true, icon: Boxes, permission: "inventory.view", phase: 2 },
+      { title: "Pembelian (PO)", href: "/purchase-orders", ready: true, icon: PackagePlus, permission: "purchase.manage", phase: 3 },
     ],
   },
   {
     title: "Bisnis",
     items: [
-      { title: "Pemasok", href: "/suppliers", icon: Truck, permission: "supplier.manage", phase: 3 },
+      { title: "Pemasok", href: "/suppliers", ready: true, icon: Truck, permission: "supplier.manage", phase: 3 },
       { title: "Pelanggan", href: "/customers", ready: true, icon: UserRound, permission: "customer.view", phase: 3 },
       { title: "Biaya Operasional", href: "/expenses", icon: Wallet, permission: "expense.manage", phase: 3 },
       { title: "Laporan", href: "/reports", icon: BarChart3, permission: "report.view", phase: 3 },

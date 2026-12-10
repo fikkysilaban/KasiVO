@@ -72,7 +72,7 @@ export async function applyStockMovement(tx: Tx, m: MovementInput) {
  * Weighted average cost (SRS INV-05): new = (onHand × oldCost + qty × unitCost) / (onHand + qty).
  * On-hand is the positive stock across all outlets, because cost price is per variant, not per outlet.
  */
-async function updateAverageCost(tx: Tx, ctx: AppContext, variantId: string, qty: string, unitCost: string) {
+export async function updateAverageCost(tx: Tx, ctx: AppContext, variantId: string, qty: string, unitCost: string) {
   const [v] = await tx.$queryRaw<{ costPrice: Prisma.Decimal }[]>`SELECT "costPrice" FROM "ProductVariant" WHERE id = ${variantId} FOR UPDATE`;
   const agg = await tx.stockLevel.aggregate({ where: { variantId, quantity: { gt: 0 } }, _sum: { quantity: true } });
   // The stock-in movement is already applied, so subtract it to get the stock before this receipt.
