@@ -1,0 +1,29 @@
+import "server-only";
+import { tenantDb } from "@/lib/tenant-db";
+
+export const PAGE_SIZE = 50;
+
+export async function listAuditLogs(tenantId: string, page = 1) {
+  const db = tenantDb(tenantId);
+  const skip = (Math.max(1, page) - 1) * PAGE_SIZE;
+  const [rows, total] = await Promise.all([
+    db.auditLog.findMany({
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: PAGE_SIZE,
+      select: { id: true, action: true, entityType: true, createdAt: true, ipAddress: true, actor: { select: { user: { select: { name: true } } } } },
+    }),
+    db.auditLog.count(),
+  ]);
+  return { rows, total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+}
+
+export const ACTION_LABELS: Record<string, string> = {
+  "tenant.register": "Mendaftarkan usaha",
+  "user.create": "Menambah pengguna",
+  "user.role.update": "Mengubah hak akses",
+  "user.activate": "Mengaktifkan pengguna",
+  "user.deactivate": "Menonaktifkan pengguna",
+  "user.password.reset": "Mengatur ulang kata sandi",
+  "settings.store.update": "Mengubah pengaturan toko",
+};

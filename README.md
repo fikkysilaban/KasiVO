@@ -20,7 +20,9 @@ npm run dev                 # http://localhost:3000
 | `npm run dev` | Development server |
 | `npm run build` | Production build |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript checks |
-| `npm test` | Unit tests (Vitest) |
+| `npm test` | Unit + integration tests (Vitest; integration needs `DATABASE_URL`) |
+| `npx playwright test` | End-to-end test against a running app (`npm run build && npm start`); set `CHROME_PATH` to use a system Chrome |
+| `npm run db:seed` | Sync permissions; add `-- --demo` for a flagged demo business (never in production) |
 | `npm run db:migrate` | Create/apply a migration in development |
 
 ## Docs

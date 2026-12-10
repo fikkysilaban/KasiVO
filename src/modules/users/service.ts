@@ -1,0 +1,111 @@
+import { hashPassword } from "better-auth/crypto";
+import { prisma } from "@/lib/db";
+import { UserError } from "@/lib/errors";
+import type { AppContext } from "@/lib/session";
+import { createCredentialUser } from "@/modules/tenancy/service";
+import type { z } from "zod";
+import type { createMemberSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+async function assertRoleAndOutlets(tx: Tx, ctx: AppContext, roleId: string, outletIds: string[]) {
+  const role = await tx.role.findFirst({ where: { id: roleId, tenantId: ctx.tenantId } });
+  if (!role) throw new UserError("Peran tidak ditemukan");
+  // Only an Owner can create or promote another Owner.
+  if (role.key === "owner" && ctx.roleKey !== "owner") throw new UserError("Hanya Pemilik yang dapat memberi peran Pemilik");
+  if (outletIds.length) {
+    const n = await tx.outlet.count({ where: { tenantId: ctx.tenantId, id: { in: outletIds }, deletedAt: null } });
+    if (n !== new Set(outletIds).size) throw new UserError("Outlet tidak valid");
+  }
+  return role;
+}
+
+async function loadMember(tx: Tx, ctx: AppContext, membershipId: string) {
+  const m = await tx.membership.findFirst({
+    where: { id: membershipId, tenantId: ctx.tenantId },
+    include: { role: true, outlets: true },
+  });
+  if (!m) throw new UserError("Pengguna tidak ditemukan");
+  if (m.role.key === "owner" && ctx.roleKey !== "owner") throw new UserError("Hanya Pemilik yang dapat mengubah akun Pemilik");
+  return m;
+}
+
+function audit(tx: Tx, ctx: AppContext, action: string, entityId: string, before?: unknown, after?: unknown) {
+  return tx.auditLog.create({
+    data: {
+      tenantId: ctx.tenantId,
+      actorId: ctx.membershipId,
+      actorUserId: ctx.userId,
+      action,
+      entityType: "Membership",
+      entityId,
+      before: before as object | undefined,
+      after: after as object | undefined,
+    },
+  });
+}
+
+/** AUTH-04: admin creates a user with a role and outlet access. */
+export async function createMember(ctx: AppContext, input: z.infer<typeof createMemberSchema>) {
+  return prisma.$transaction(async (tx) => {
+    const role = await assertRoleAndOutlets(tx, ctx, input.roleId, input.allOutlets ? [] : input.outletIds);
+    const userId = await createCredentialUser(tx, input);
+    const m = await tx.membership.create({
+      data: {
+        tenantId: ctx.tenantId,
+        userId,
+        roleId: role.id,
+        allOutlets: input.allOutlets,
+        jobTitle: input.jobTitle || null,
+        outlets: input.allOutlets ? undefined : { create: input.outletIds.map((outletId) => ({ outletId })) },
+      },
+    });
+    await audit(tx, ctx, "user.create", m.id, undefined, { email: input.email, role: role.key, allOutlets: input.allOutlets, outletIds: input.outletIds });
+    return m.id;
+  });
+}
+
+export async function updateMember(ctx: AppContext, input: z.infer<typeof updateMemberSchema>) {
+  return prisma.$transaction(async (tx) => {
+    const m = await loadMember(tx, ctx, input.membershipId);
+    if (m.id === ctx.membershipId) throw new UserError("Anda tidak dapat mengubah peran akun sendiri");
+    const role = await assertRoleAndOutlets(tx, ctx, input.roleId, input.allOutlets ? [] : input.outletIds);
+    await tx.membershipOutlet.deleteMany({ where: { membershipId: m.id } });
+    await tx.membership.update({
+      where: { id: m.id },
+      data: {
+        roleId: role.id,
+        allOutlets: input.allOutlets,
+        outlets: input.allOutlets ? undefined : { create: input.outletIds.map((outletId) => ({ outletId })) },
+      },
+    });
+    await audit(tx, ctx, "user.role.update", m.id,
+      { role: m.role.key, allOutlets: m.allOutlets, outletIds: m.outlets.map((o) => o.outletId) },
+      { role: role.key, allOutlets: input.allOutlets, outletIds: input.outletIds });
+  });
+}
+
+/** Deactivate (never hard delete) and end the user's sessions. */
+export async function setMemberActive(ctx: AppContext, membershipId: string, active: boolean) {
+  return prisma.$transaction(async (tx) => {
+    const m = await loadMember(tx, ctx, membershipId);
+    if (m.id === ctx.membershipId) throw new UserError("Anda tidak dapat menonaktifkan akun sendiri");
+    await tx.membership.update({ where: { id: m.id }, data: { isActive: active } });
+    if (!active) await tx.session.deleteMany({ where: { userId: m.userId } });
+    await audit(tx, ctx, active ? "user.activate" : "user.deactivate", m.id, { isActive: m.isActive }, { isActive: active });
+  });
+}
+
+/** AUTH-05: admin forces a new password; all the user's sessions end. */
+export async function resetMemberPassword(ctx: AppContext, input: z.infer<typeof resetPasswordSchema>) {
+  return prisma.$transaction(async (tx) => {
+    const m = await loadMember(tx, ctx, input.membershipId);
+    const updated = await tx.account.updateMany({
+      where: { userId: m.userId, providerId: "credential" },
+      data: { password: await hashPassword(input.password) },
+    });
+    if (updated.count === 0) throw new UserError("Akun ini tidak memakai kata sandi");
+    await tx.session.deleteMany({ where: { userId: m.userId } });
+    await audit(tx, ctx, "user.password.reset", m.id);
+  });
+}
