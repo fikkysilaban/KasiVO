@@ -9,7 +9,7 @@ import { formatRupiah } from "@/lib/money";
 import { PageHeader } from "@/components/shared/page-header";
 import { Forbidden } from "@/components/shared/forbidden";
 import { EmptyState } from "@/components/shared/empty-state";
-import { selectClass } from "@/components/shared/form-fields";
+import { selectClass } from "@/components/shared/form-classes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -42,7 +42,7 @@ export default async function PurchaseOrdersPage({ searchParams }: PageProps<"/p
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input name="q" defaultValue={q} placeholder="Cari nomor PO atau pemasok" className="pl-9" aria-label="Cari PO" />
         </div>
-        <select name="status" defaultValue={status ?? ""} className={`${selectClass} w-auto`} aria-label="Status PO">
+        <select name="status" defaultValue={status ?? ""} className={`${selectClass} sm:w-48`} aria-label="Status PO">
           <option value="">Semua status</option>
           {Object.entries(PO_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>

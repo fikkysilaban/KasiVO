@@ -10,7 +10,7 @@ import type { PaymentMethodType, SaleStatus } from "@/generated/prisma/client";
 import { PageHeader } from "@/components/shared/page-header";
 import { Forbidden } from "@/components/shared/forbidden";
 import { EmptyState } from "@/components/shared/empty-state";
-import { selectClass } from "@/components/shared/form-fields";
+import { selectClass } from "@/components/shared/form-classes";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

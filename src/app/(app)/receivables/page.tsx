@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { selectClass } from "@/components/shared/form-fields";
+import { selectClass } from "@/components/shared/form-classes";
 
 export const metadata: Metadata = { title: "Piutang" };
 
@@ -41,7 +41,7 @@ export default async function ReceivablesPage({ searchParams }: PageProps<"/rece
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input name="q" defaultValue={q} placeholder="Cari pelanggan, nomor HP, atau nomor transaksi" className="pl-9" aria-label="Cari piutang" />
         </div>
-        <select name="age" defaultValue={overdueDays ? String(overdueDays) : ""} className={`${selectClass} w-auto`} aria-label="Umur piutang">
+        <select name="age" defaultValue={overdueDays ? String(overdueDays) : ""} className={`${selectClass} sm:w-48`} aria-label="Umur piutang">
           <option value="">Semua umur</option>
           <option value="7">Lebih dari 7 hari</option>
           <option value="30">Lebih dari 30 hari</option>
