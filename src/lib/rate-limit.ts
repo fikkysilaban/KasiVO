@@ -15,19 +15,15 @@ export async function rateLimit(scope: string, opts: { max: number; windowSec: n
   const now = BigInt(Date.now());
   const windowMs = BigInt(opts.windowSec * 1000);
 
-  const count = await prisma.$transaction(async (tx) => {
-    const row = await tx.rateLimit.findUnique({ where: { key } });
-    if (!row || now - row.lastRequest > windowMs) {
-      await tx.rateLimit.upsert({
-        where: { key },
-        create: { id: randomUUID(), key, count: 1, lastRequest: now },
-        update: { count: 1, lastRequest: now },
-      });
-      return 1;
-    }
-    const updated = await tx.rateLimit.update({ where: { key }, data: { count: { increment: 1 } } });
-    return updated.count;
-  });
+  // One atomic statement (no interactive transaction): reset the window or increment.
+  const rows = await prisma.$queryRaw<{ count: number }[]>`
+    INSERT INTO "rateLimit" ("id", "key", "count", "lastRequest")
+    VALUES (${randomUUID()}, ${key}, 1, ${now})
+    ON CONFLICT ("key") DO UPDATE SET
+      "count" = CASE WHEN ${now} - "rateLimit"."lastRequest" > ${windowMs} THEN 1 ELSE "rateLimit"."count" + 1 END,
+      "lastRequest" = CASE WHEN ${now} - "rateLimit"."lastRequest" > ${windowMs} THEN ${now} ELSE "rateLimit"."lastRequest" END
+    RETURNING "count"`;
+  const count = Number(rows[0]?.count ?? 0);
 
   if (count > opts.max) throw new UserError("Terlalu banyak percobaan. Coba lagi dalam beberapa menit.");
 }

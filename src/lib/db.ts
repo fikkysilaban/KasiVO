@@ -10,10 +10,19 @@ import { PrismaClient } from "@/generated/prisma/client";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
-  // Prisma Postgres on Vercel exposes a pooled URL for app traffic; migrations use the direct one.
-  const connectionString = process.env.DATABASE_URL_POOLED || process.env.DATABASE_URL;
+  // Direct connection string. Prisma Postgres' pooled URL could not start interactive
+  // transactions from Vercel functions (P2028), so the app uses DATABASE_URL like migrations do.
+  const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL belum diatur");
-  return new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  return new PrismaClient({
+    adapter: new PrismaPg({
+      connectionString,
+      // Small pool per serverless instance; fail fast instead of hanging on a bad connection.
+      max: 5,
+      connectionTimeoutMillis: 10_000,
+      idleTimeoutMillis: 10_000,
+    }),
+  });
 }
 
 export const prisma = globalForPrisma.prisma ?? createClient();
