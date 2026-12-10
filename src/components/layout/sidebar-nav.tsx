@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CURRENT_PHASE, navigationFor } from "@/config/navigation";
+import { navigationFor } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
 /** Server passes the permission list; icons are resolved from config on the client. */
@@ -18,7 +18,7 @@ export function SidebarNav({ permissions, onNavigate }: { permissions: string[];
           )}
           {group.items.map((item) => {
             const Icon = item.icon;
-            const ready = item.phase <= CURRENT_PHASE;
+            const ready = item.ready === true;
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             if (!ready) {
               return (

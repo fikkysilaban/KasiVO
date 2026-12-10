@@ -26,4 +26,11 @@ export const ACTION_LABELS: Record<string, string> = {
   "user.deactivate": "Menonaktifkan pengguna",
   "user.password.reset": "Mengatur ulang kata sandi",
   "settings.store.update": "Mengubah pengaturan toko",
+  "category.create": "Menambah kategori",
+  "category.update": "Mengubah kategori",
+  "category.delete": "Menghapus kategori",
+  "product.create": "Menambah produk",
+  "product.update": "Mengubah produk",
+  "product.price.update": "Mengubah harga produk",
+  "product.status.update": "Mengubah status produk",
 };

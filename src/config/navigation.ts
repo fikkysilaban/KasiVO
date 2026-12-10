@@ -10,17 +10,18 @@ export type NavItem = {
   href: string;
   icon: LucideIcon;
   permission?: PermissionKey;
-  /** Phase in which the page is built. Items from later phases show as "Segera". */
+  /** Phase in which the page is (or will be) built. */
   phase: number;
+  /** False until the page exists; such items show as "Segera". */
+  ready?: boolean;
 };
 export type NavGroup = { title?: string; items: NavItem[] };
 
-export const CURRENT_PHASE = 1;
 
 export const NAVIGATION: NavGroup[] = [
   {
     items: [
-      { title: "Dasbor", href: "/dashboard", icon: LayoutDashboard, permission: "dashboard.view", phase: 1 },
+      { title: "Dasbor", href: "/dashboard", ready: true, icon: LayoutDashboard, permission: "dashboard.view", phase: 1 },
       { title: "Kasir", href: "/pos", icon: ShoppingCart, permission: "pos.sale.create", phase: 2 },
     ],
   },
@@ -34,7 +35,7 @@ export const NAVIGATION: NavGroup[] = [
   {
     title: "Produk & Stok",
     items: [
-      { title: "Produk", href: "/products", icon: Package, permission: "product.view", phase: 2 },
+      { title: "Produk", href: "/products", ready: true, icon: Package, permission: "product.view", phase: 2 },
       { title: "Inventori", href: "/inventory", icon: Boxes, permission: "inventory.view", phase: 2 },
     ],
   },
@@ -50,9 +51,9 @@ export const NAVIGATION: NavGroup[] = [
   {
     title: "Pengaturan",
     items: [
-      { title: "Toko & Outlet", href: "/settings/store", icon: Store, permission: "settings.view", phase: 1 },
-      { title: "Pengguna & Akses", href: "/settings/users", icon: Users, permission: "employee.manage", phase: 1 },
-      { title: "Log Aktivitas", href: "/settings/audit-log", icon: ScrollText, permission: "audit.view", phase: 1 },
+      { title: "Toko & Outlet", href: "/settings/store", ready: true, icon: Store, permission: "settings.view", phase: 1 },
+      { title: "Pengguna & Akses", href: "/settings/users", ready: true, icon: Users, permission: "employee.manage", phase: 1 },
+      { title: "Log Aktivitas", href: "/settings/audit-log", ready: true, icon: ScrollText, permission: "audit.view", phase: 1 },
       { title: "Langganan", href: "/settings/billing", icon: Building2, permission: "billing.manage", phase: 4 },
     ],
   },

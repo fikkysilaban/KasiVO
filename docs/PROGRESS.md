@@ -37,4 +37,24 @@ SRS v0.1 (approved 2026-12-10): https://claude.ai/artifact/QLp1gRvW5HF99cy4UrgjY
 - 2026-12-10: Better Auth replaces Auth.js (SRS Q1).
 - 2026-12-10: Q2–Q8 take the SRS recommended answers (online-only MVP, tax off by default, no restaurant module in v1, pilot-first, no negative stock by default, browser printing, optional cash rounding).
 
-## Next: Phase 2 (Core POS) — waiting for Phase 1 review
+## Phase 2: Core POS — in progress (started 2026-12-10, Phase 1 approved)
+Order: products → inventory → POS checkout → receipts → transactions/refunds → shifts → product images.
+
+### Done
+- Products (`src/modules/catalog`, `/products`, `/products/new`, `/products/[id]`, `/products/categories`)
+  - Categories: add, rename, delete (products become uncategorized); case-insensitive duplicate check.
+  - Products: simple or with up to 2 variant options (max 60 combinations), auto SKU, unique SKU/barcode per tenant,
+    selling and cost price (Rupiah input like `15.000`), status active/inactive/archived, track stock, allow negative stock,
+    taxable, reorder point for the active outlet.
+  - Price changes write `PriceHistory` and audit `product.price.update`; history shown on the edit page.
+  - Removed variant combinations are deactivated, never deleted (sales history keeps them).
+  - Users without `product.cost.view` never see or change cost prices.
+  - Tests: unit (rupiah/quantity parsing), integration (`tests/integration/catalog.test.ts`), e2e (`tests/e2e/products.spec.ts`).
+
+### Remaining
+- Inventory, POS checkout, receipts, transactions/refunds, cashier shifts, product images (needs Vercel Blob).
+
+### Known limitations (products)
+- Variant mode (with/without variants) cannot be switched after creation; an existing option value cannot be renamed.
+- Stock quantity is only changed through Inventory (next module).
+
