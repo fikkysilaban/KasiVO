@@ -7,6 +7,7 @@ import { nextDocumentNumber } from "@/lib/sequence";
 import { Prisma } from "@/generated/prisma/client";
 import { TX_OPTIONS } from "@/modules/tenancy/service";
 import { applyStockMovement } from "@/modules/inventory/service";
+import { verifySupervisorPin } from "@/modules/users/pin";
 import { findOpenShift } from "@/modules/shifts/service";
 import { calculateSale, settlePayments } from "./calc";
 import type { CheckoutInput } from "./schemas";
@@ -30,6 +31,9 @@ const asUserError = (fn: () => unknown) => {
 export async function checkout(ctx: AppContext, input: CheckoutInput) {
   const existing = await prisma.sale.findUnique({ where: { tenantId_idempotencyKey: { tenantId: ctx.tenantId, idempotencyKey: input.idempotencyKey } }, select: SALE_RESULT });
   if (existing) return { ...existing, duplicate: true };
+
+  // Checked outside the sale transaction so failed attempts are recorded even though the sale is not.
+  const approver = input.approvalPin ? await verifySupervisorPin(ctx, input.approvalPin, "pos.discount.unlimited") : null;
 
   const [outlet, settings] = await Promise.all([
     prisma.outlet.findFirstOrThrow({ where: { id: ctx.activeOutletId, tenantId: ctx.tenantId } }),
@@ -79,8 +83,9 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
         ),
       ) as ReturnType<typeof calculateSale>;
       const maxPct = money(settings?.maxCashierDiscountPct ?? 10);
-      if (hasDiscount && !ctx.permissions.has("pos.discount.unlimited") && calc.discountPercent.greaterThan(maxPct))
-        throw new UserError(`Diskon melebihi batas ${maxPct.toString()}% untuk peran Anda`);
+      const overLimit = hasDiscount && !ctx.permissions.has("pos.discount.unlimited") && calc.discountPercent.greaterThan(maxPct);
+      if (overLimit && !approver) throw new UserError(`Diskon melebihi batas ${maxPct.toString()}% untuk peran Anda. Minta PIN supervisor.`);
+      const discountApprovedById = overLimit ? approver!.id : null;
 
       const settled = asUserError(() => settlePayments(calc.total, input.payments, { allowPartial: input.payLater })) as ReturnType<typeof settlePayments>;
       const paidNet = settled.amountPaid.minus(settled.change);
@@ -93,7 +98,7 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       const sale = await tx.sale.create({
         data: {
           tenantId: ctx.tenantId, outletId: outlet.id, shiftId: shift.id, cashierId: ctx.membershipId, number,
-          customerId: input.customerId ?? null,
+          customerId: input.customerId ?? null, discountApprovedById,
           idempotencyKey: input.idempotencyKey, status: "COMPLETED", paymentStatus, businessDate,
           subtotal: calc.subtotal.toFixed(2), discountType: input.discount?.type ?? null, discountValue: input.discount?.value ?? null,
           discountAmount: calc.orderDiscountAmount.toFixed(2),
@@ -136,7 +141,8 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       await tx.auditLog.create({
         data: {
           tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: "sale.create", entityType: "Sale", entityId: sale.id,
-          after: { number, total: calc.total.toFixed(2), items: input.items.length, payments: settled.payments.map((p) => p.method), ...(paymentStatus !== "PAID" ? { paymentStatus, due: calc.total.minus(paidNet).toFixed(2) } : {}) },
+          after: { number, total: calc.total.toFixed(2), items: input.items.length, payments: settled.payments.map((p) => p.method), ...(paymentStatus !== "PAID" ? { paymentStatus, due: calc.total.minus(paidNet).toFixed(2) } : {}),
+            ...(discountApprovedById ? { discountPercent: calc.discountPercent.toFixed(2), discountApprovedBy: approver!.name } : {}) },
         },
       });
       return { ...sale, duplicate: false };

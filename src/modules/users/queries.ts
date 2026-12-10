@@ -10,6 +10,8 @@ export async function listMembers(tenantId: string) {
       isActive: true,
       allOutlets: true,
       jobTitle: true,
+      phone: true,
+      pinHash: true, // only turned into a boolean by the page; never sent to the client
       createdAt: true,
       user: { select: { id: true, name: true, email: true } },
       role: { select: { id: true, key: true, name: true } },

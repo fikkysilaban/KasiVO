@@ -62,6 +62,7 @@ export function PosScreen({
   const [note, setNote] = useState("");
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [payLater, setPayLater] = useState(false);
+  const [approvalPin, setApprovalPin] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [variantPick, setVariantPick] = useState<Product | null>(null);
   const [payOpen, setPayOpen] = useState(false);
@@ -158,7 +159,7 @@ export function PosScreen({
   }, [remainingNum]);
 
   function resetSale() {
-    setLines([]); setOrderDiscount(null); setNote(""); setEditing(null); setCustomer(null);
+    setLines([]); setOrderDiscount(null); setNote(""); setEditing(null); setCustomer(null); setApprovalPin("");
     setPayments([{ method: "CASH", amount: "", reference: "" }]);
     setIdemKey(newKey());
   }
@@ -172,6 +173,7 @@ export function PosScreen({
       note: note || undefined,
       customerId: customer?.id ?? null,
       payLater,
+      ...(overDiscount ? { approvalPin } : {}),
       payments: payments.filter((p) => !(payLater && p.method === "CASH" && !(parseNum(p.amount) > 0))).map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined })),
     };
     startTransition(async () => {
@@ -369,8 +371,14 @@ export function PosScreen({
                 <div className="mt-1 flex items-center justify-between text-base font-semibold"><dt>Total</dt><dd className="tabular-nums">{formatRupiah(calc.total)}</dd></div>
               </dl>
             )}
-            {overDiscount && <p className="text-xs text-destructive">Diskon melebihi batas {settings.maxDiscountPct}% untuk peran Anda.</p>}
-            <Button size="lg" className="h-12 text-base" disabled={!calc || invalidQty || overDiscount || stockShort.length > 0 || !online} onClick={openPay}>
+            {overDiscount && (
+              <div className="grid gap-1.5 rounded-md border border-warning/40 bg-warning/10 p-2">
+                <Label htmlFor="pos-approval-pin" className="text-xs">Diskon melebihi batas {settings.maxDiscountPct}%. Minta supervisor memasukkan PIN:</Label>
+                <Input id="pos-approval-pin" type="password" inputMode="numeric" autoComplete="off" maxLength={6} className="h-9 tracking-[0.4em]"
+                  value={approvalPin} onChange={(e) => setApprovalPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+              </div>
+            )}
+            <Button size="lg" className="h-12 text-base" disabled={!calc || invalidQty || (overDiscount && approvalPin.length !== 6) || stockShort.length > 0 || !online} onClick={openPay}>
               Bayar {calc && formatRupiah(calc.total)}
             </Button>
           </div>

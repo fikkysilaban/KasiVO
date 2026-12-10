@@ -268,15 +268,16 @@ model Membership {
   role    Role               @relation(fields: [roleId], references: [id], onDelete: Restrict)
   outlets MembershipOutlet[]
 
-  salesAsCashier   Sale[]            @relation("SaleCashier")
-  shifts           CashierShift[]
-  stockMovements   StockMovement[]
-  stockAdjustments StockAdjustment[]
-  refunds          Refund[]          @relation("RefundCreatedBy")
-  refundApprovals  Refund[]          @relation("RefundApprovedBy")
-  paymentsReceived SalePayment[]     @relation("PaymentReceivedBy")
-  expenses         Expense[]
-  auditLogs        AuditLog[]
+  salesAsCashier    Sale[]            @relation("SaleCashier")
+  discountApprovals Sale[]            @relation("SaleDiscountApprovedBy")
+  shifts            CashierShift[]
+  stockMovements    StockMovement[]
+  stockAdjustments  StockAdjustment[]
+  refunds           Refund[]          @relation("RefundCreatedBy")
+  refundApprovals   Refund[]          @relation("RefundApprovedBy")
+  paymentsReceived  SalePayment[]     @relation("PaymentReceivedBy")
+  expenses          Expense[]
+  auditLogs         AuditLog[]
 
   @@unique([tenantId, userId])
   @@index([userId])
@@ -607,48 +608,50 @@ model CashierShift {
 }
 
 model Sale {
-  id             String        @id @default(cuid(2))
-  tenantId       String
-  outletId       String
-  shiftId        String?
-  cashierId      String
-  customerId     String?
-  number         String        @db.VarChar(40) // INV/OUT1/20261210/0001
-  idempotencyKey String        @db.VarChar(64)
-  status         SaleStatus    @default(COMPLETED)
-  paymentStatus  PaymentStatus @default(UNPAID)
-  businessDate   DateTime      @db.Date // date in outlet timezone, for reports
-  subtotal       Decimal       @db.Decimal(15, 2) // sum of line totals before order discount
-  discountType   DiscountType?
-  discountValue  Decimal?      @db.Decimal(15, 2)
-  discountAmount Decimal       @default(0) @db.Decimal(15, 2)
-  taxMode        TaxMode       @default(NONE)
-  taxName        String?       @db.VarChar(20)
-  taxRate        Decimal       @default(0) @db.Decimal(5, 2)
-  taxAmount      Decimal       @default(0) @db.Decimal(15, 2)
-  serviceCharge  Decimal       @default(0) @db.Decimal(15, 2)
-  roundingAmount Decimal       @default(0) @db.Decimal(15, 2)
-  total          Decimal       @db.Decimal(15, 2)
-  totalCost      Decimal       @default(0) @db.Decimal(15, 2) // COGS snapshot
-  amountPaid     Decimal       @default(0) @db.Decimal(15, 2)
-  changeAmount   Decimal       @default(0) @db.Decimal(15, 2)
-  note           String?       @db.VarChar(500)
-  voidReason     String?       @db.VarChar(300)
-  voidedById     String?
-  voidedAt       DateTime?     @db.Timestamptz(6)
-  completedAt    DateTime?     @db.Timestamptz(6)
-  receiptToken   String?       @unique @db.VarChar(40) // public receipt link /r/[token]
-  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime      @updatedAt @db.Timestamptz(6)
+  id                   String        @id @default(cuid(2))
+  tenantId             String
+  outletId             String
+  shiftId              String?
+  cashierId            String
+  customerId           String?
+  discountApprovedById String? // supervisor whose PIN approved an over-limit discount
+  number               String        @db.VarChar(40) // INV/OUT1/20261210/0001
+  idempotencyKey       String        @db.VarChar(64)
+  status               SaleStatus    @default(COMPLETED)
+  paymentStatus        PaymentStatus @default(UNPAID)
+  businessDate         DateTime      @db.Date // date in outlet timezone, for reports
+  subtotal             Decimal       @db.Decimal(15, 2) // sum of line totals before order discount
+  discountType         DiscountType?
+  discountValue        Decimal?      @db.Decimal(15, 2)
+  discountAmount       Decimal       @default(0) @db.Decimal(15, 2)
+  taxMode              TaxMode       @default(NONE)
+  taxName              String?       @db.VarChar(20)
+  taxRate              Decimal       @default(0) @db.Decimal(5, 2)
+  taxAmount            Decimal       @default(0) @db.Decimal(15, 2)
+  serviceCharge        Decimal       @default(0) @db.Decimal(15, 2)
+  roundingAmount       Decimal       @default(0) @db.Decimal(15, 2)
+  total                Decimal       @db.Decimal(15, 2)
+  totalCost            Decimal       @default(0) @db.Decimal(15, 2) // COGS snapshot
+  amountPaid           Decimal       @default(0) @db.Decimal(15, 2)
+  changeAmount         Decimal       @default(0) @db.Decimal(15, 2)
+  note                 String?       @db.VarChar(500)
+  voidReason           String?       @db.VarChar(300)
+  voidedById           String?
+  voidedAt             DateTime?     @db.Timestamptz(6)
+  completedAt          DateTime?     @db.Timestamptz(6)
+  receiptToken         String?       @unique @db.VarChar(40) // public receipt link /r/[token]
+  createdAt            DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime      @updatedAt @db.Timestamptz(6)
 
-  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  outlet   Outlet        @relation(fields: [outletId], references: [id], onDelete: Restrict)
-  shift    CashierShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
-  cashier  Membership    @relation("SaleCashier", fields: [cashierId], references: [id], onDelete: Restrict)
-  customer Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  items    SaleItem[]
-  payments SalePayment[]
-  refunds  Refund[]
+  tenant             Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  outlet             Outlet        @relation(fields: [outletId], references: [id], onDelete: Restrict)
+  shift              CashierShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+  cashier            Membership    @relation("SaleCashier", fields: [cashierId], references: [id], onDelete: Restrict)
+  discountApprovedBy Membership?   @relation("SaleDiscountApprovedBy", fields: [discountApprovedById], references: [id], onDelete: SetNull)
+  customer           Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items              SaleItem[]
+  payments           SalePayment[]
+  refunds            Refund[]
 
   @@unique([tenantId, number])
   @@unique([tenantId, idempotencyKey])

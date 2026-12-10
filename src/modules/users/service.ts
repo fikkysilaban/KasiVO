@@ -1,10 +1,10 @@
-import { hashPassword } from "better-auth/crypto";
+import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { prisma } from "@/lib/db";
 import { UserError } from "@/lib/errors";
 import type { AppContext } from "@/lib/session";
 import { createCredentialUser, TX_OPTIONS } from "@/modules/tenancy/service";
 import type { z } from "zod";
-import type { createMemberSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
+import type { createMemberSchema, memberPinSchema, memberProfileSchema, ownPinSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -58,6 +58,7 @@ export async function createMember(ctx: AppContext, input: z.infer<typeof create
         roleId: role.id,
         allOutlets: input.allOutlets,
         jobTitle: input.jobTitle || null,
+        phone: input.phone ?? null,
         outlets: input.allOutlets ? undefined : { create: input.outletIds.map((outletId) => ({ outletId })) },
       },
     });
@@ -109,5 +110,39 @@ export async function resetMemberPassword(ctx: AppContext, input: z.infer<typeof
     if (updated.count === 0) throw new UserError("Akun ini tidak memakai kata sandi");
     await tx.session.deleteMany({ where: { userId: m.userId } });
     await audit(tx, ctx, "user.password.reset", m.id);
+  }, TX_OPTIONS);
+}
+
+/** Employee profile: name, phone, job title. */
+export async function updateMemberProfile(ctx: AppContext, input: z.infer<typeof memberProfileSchema>) {
+  return prisma.$transaction(async (tx) => {
+    const m = await loadMember(tx, ctx, input.membershipId);
+    const user = await tx.user.findUniqueOrThrow({ where: { id: m.userId }, select: { name: true } });
+    await tx.user.update({ where: { id: m.userId }, data: { name: input.name } });
+    await tx.membership.update({ where: { id: m.id }, data: { phone: input.phone ?? null, jobTitle: input.jobTitle ?? null } });
+    await audit(tx, ctx, "user.profile.update", m.id,
+      { name: user.name, phone: m.phone, jobTitle: m.jobTitle },
+      { name: input.name, phone: input.phone ?? null, jobTitle: input.jobTitle ?? null });
+  }, TX_OPTIONS);
+}
+
+/** Admin sets or clears an employee's supervisor PIN. The PIN itself is never logged. */
+export async function setMemberPin(ctx: AppContext, input: z.infer<typeof memberPinSchema>) {
+  const pinHash = input.pin ? await hashPassword(input.pin) : null;
+  return prisma.$transaction(async (tx) => {
+    const m = await loadMember(tx, ctx, input.membershipId);
+    await tx.membership.update({ where: { id: m.id }, data: { pinHash } });
+    await audit(tx, ctx, pinHash ? "user.pin.set" : "user.pin.clear", m.id);
+  }, TX_OPTIONS);
+}
+
+/** Anyone sets their own PIN after confirming their password. */
+export async function setOwnPin(ctx: AppContext, input: z.infer<typeof ownPinSchema>) {
+  const account = await prisma.account.findFirst({ where: { userId: ctx.userId, providerId: "credential" }, select: { password: true } });
+  if (!account?.password || !(await verifyPassword({ hash: account.password, password: input.accountPassword }))) throw new UserError("Kata sandi salah");
+  const pinHash = await hashPassword(input.pin);
+  return prisma.$transaction(async (tx) => {
+    await tx.membership.update({ where: { id: ctx.membershipId }, data: { pinHash } });
+    await audit(tx, ctx, "user.pin.set", ctx.membershipId);
   }, TX_OPTIONS);
 }

@@ -11,12 +11,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { EmptyState } from "@/components/shared/empty-state";
 import { FieldError, SubmitButton, TextField, selectClass } from "@/components/shared/form-fields";
 import { useActionToast } from "@/components/shared/action-toast";
-import { createMemberAction, resetPasswordAction, setMemberActiveAction, updateMemberAction } from "@/modules/users/actions";
+import {
+  createMemberAction, resetPasswordAction, setMemberActiveAction, setMemberPinAction, updateMemberAction, updateMemberProfileAction,
+} from "@/modules/users/actions";
 
 type Role = { id: string; key: string; name: string };
 type Outlet = { id: string; name: string };
 type Member = {
-  id: string; name: string; email: string; isActive: boolean; allOutlets: boolean;
+  id: string; name: string; email: string; isActive: boolean; allOutlets: boolean; phone: string; jobTitle: string; hasPin: boolean;
   role: Role; outletIds: string[]; outletNames: string[];
 };
 
@@ -74,7 +76,8 @@ function CreateMemberCard({ roles, outlets, isOwner }: { roles: Role[]; outlets:
           <TextField label="Nama" name="name" errors={fe?.name} />
           <TextField label="Email" name="email" type="email" errors={fe?.email} />
           <TextField label="Kata sandi awal" name="password" type="password" autoComplete="new-password" hint="Minimal 8 karakter" errors={fe?.password} />
-          <TextField label="Jabatan (opsional)" name="jobTitle" errors={fe?.jobTitle} />
+          <TextField label="Jabatan (opsional)" name="jobTitle" errors={fe?.jobTitle} placeholder="Contoh: Kasir pagi" />
+          <TextField label="Nomor HP (opsional)" name="phone" inputMode="tel" errors={fe?.phone} />
           <RoleSelect roles={roles} isOwner={isOwner} errors={fe?.roleId} />
           <OutletPicker outlets={outlets} allDefault={false} selected={outlets.length === 1 ? [outlets[0].id] : []} errors={fe?.outletIds} />
         </CardContent>
@@ -89,8 +92,12 @@ function CreateMemberCard({ roles, outlets, isOwner }: { roles: Role[]; outlets:
 function EditMemberSheet({ member, roles, outlets, isOwner, onClose }: { member: Member; roles: Role[]; outlets: Outlet[]; isOwner: boolean; onClose: () => void }) {
   const [state, action] = useActionState(updateMemberAction, null);
   const [pwState, pwAction] = useActionState(resetPasswordAction, null);
+  const [profileState, profileAction] = useActionState(updateMemberProfileAction, null);
+  const [pinState, pinAction] = useActionState(setMemberPinAction, null);
   useActionToast(state);
   useActionToast(pwState);
+  useActionToast(profileState);
+  useActionToast(pinState);
   useEffect(() => {
     if (state?.ok) onClose();
   }, [state, onClose]);
@@ -99,11 +106,26 @@ function EditMemberSheet({ member, roles, outlets, isOwner, onClose }: { member:
       <SheetContent side="right" className="w-full overflow-y-auto bg-background p-6 sm:w-96">
         <SheetTitle>{member.name}</SheetTitle>
         <p className="text-sm text-muted-foreground">{member.email}</p>
-        <form action={action} className="mt-6 grid gap-4" noValidate>
+        <form action={profileAction} className="mt-6 grid gap-4" noValidate>
+          <input type="hidden" name="membershipId" value={member.id} />
+          <div className="text-sm font-medium">Profil karyawan</div>
+          <TextField label="Nama" name="name" defaultValue={member.name} errors={profileState?.fieldErrors?.name} />
+          <TextField label="Nomor HP" name="phone" inputMode="tel" defaultValue={member.phone} errors={profileState?.fieldErrors?.phone} />
+          <TextField label="Jabatan" name="jobTitle" defaultValue={member.jobTitle} errors={profileState?.fieldErrors?.jobTitle} />
+          <SubmitButton>Simpan profil</SubmitButton>
+        </form>
+        <form action={action} className="mt-8 grid gap-4 border-t pt-6" noValidate>
           <input type="hidden" name="membershipId" value={member.id} />
           <RoleSelect roles={roles} isOwner={isOwner} defaultValue={member.role.id} errors={state?.fieldErrors?.roleId} />
           <OutletPicker outlets={outlets} allDefault={member.allOutlets} selected={member.outletIds} errors={state?.fieldErrors?.outletIds} />
           <SubmitButton>Simpan hak akses</SubmitButton>
+        </form>
+        <form action={pinAction} className="mt-8 grid gap-3 border-t pt-6" noValidate>
+          <input type="hidden" name="membershipId" value={member.id} />
+          <div className="text-sm font-medium">PIN supervisor {member.hasPin ? <Badge variant="success" className="ml-1">Sudah diatur</Badge> : <Badge variant="secondary" className="ml-1">Belum ada</Badge>}</div>
+          <p className="text-xs text-muted-foreground">6 angka. Dipakai untuk menyetujui diskon di atas batas kasir. Hanya berlaku bila peran ini boleh memberi diskon tanpa batas. Kosongkan untuk menghapus PIN.</p>
+          <TextField label="PIN baru" name="pin" type="password" inputMode="numeric" maxLength={6} autoComplete="off" errors={pinState?.fieldErrors?.pin} />
+          <SubmitButton>Simpan PIN</SubmitButton>
         </form>
         <form action={pwAction} className="mt-8 grid gap-3 border-t pt-6" noValidate>
           <input type="hidden" name="membershipId" value={member.id} />
@@ -157,9 +179,9 @@ export function UsersManager({ members, roles, outlets, currentMembershipId, isO
                     <TableRow key={m.id} className={m.isActive ? "" : "opacity-60"}>
                       <TableCell className="pl-5">
                         <div className="font-medium">{m.name}{self && <span className="ml-1 text-xs text-muted-foreground">(Anda)</span>}</div>
-                        <div className="text-xs text-muted-foreground">{m.email}</div>
+                        <div className="text-xs text-muted-foreground">{[m.jobTitle, m.email, m.phone].filter(Boolean).join(" · ")}</div>
                       </TableCell>
-                      <TableCell>{m.role.name}</TableCell>
+                      <TableCell>{m.role.name}{m.hasPin && <Badge variant="outline" className="ml-1.5">PIN</Badge>}</TableCell>
                       <TableCell className="max-w-48 truncate text-muted-foreground">{m.allOutlets ? "Semua outlet" : m.outletNames.join(", ")}</TableCell>
                       <TableCell>{m.isActive ? <Badge variant="success">Aktif</Badge> : <Badge variant="secondary">Nonaktif</Badge>}</TableCell>
                       <TableCell className="pr-5 text-right">
@@ -169,7 +191,7 @@ export function UsersManager({ members, roles, outlets, currentMembershipId, isO
                               <Button variant="ghost" size="icon" aria-label={`Aksi untuk ${m.name}`}><MoreHorizontalIcon /></Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => setEditing(m)}>Ubah akses & kata sandi</DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => setEditing(m)}>Ubah profil, akses, PIN & kata sandi</DropdownMenuItem>
                               <DropdownMenuItem onSelect={(e) => e.preventDefault()}><ToggleActiveItem member={m} /></DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>

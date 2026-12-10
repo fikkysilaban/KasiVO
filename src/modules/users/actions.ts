@@ -1,9 +1,9 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { toActionError, type ActionState } from "@/lib/action";
-import { requirePermission } from "@/lib/session";
-import { createMemberSchema, formToObject, resetPasswordSchema, updateMemberSchema } from "./schemas";
-import { createMember, resetMemberPassword, setMemberActive, updateMember } from "./service";
+import { requireContext, requirePermission } from "@/lib/session";
+import { createMemberSchema, formToObject, memberPinSchema, memberProfileSchema, ownPinSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
+import { createMember, resetMemberPassword, setMemberActive, setMemberPin, setOwnPin, updateMember, updateMemberProfile } from "./service";
 
 const PATH = "/settings/users";
 
@@ -47,6 +47,40 @@ export async function resetPasswordAction(_prev: ActionState, formData: FormData
     const ctx = await requirePermission("employee.manage");
     await resetMemberPassword(ctx, resetPasswordSchema.parse(formToObject(formData)));
     return { ok: true, message: "Kata sandi diatur ulang, sesi pengguna diakhiri" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function updateMemberProfileAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requirePermission("employee.manage");
+    await updateMemberProfile(ctx, memberProfileSchema.parse(formToObject(formData)));
+    revalidatePath(PATH);
+    return { ok: true, message: "Profil karyawan disimpan" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function setMemberPinAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requirePermission("employee.manage");
+    const input = memberPinSchema.parse(formToObject(formData));
+    await setMemberPin(ctx, input);
+    revalidatePath(PATH);
+    return { ok: true, message: input.pin ? "PIN disimpan" : "PIN dihapus" };
+  } catch (err) {
+    return toActionError(err);
+  }
+}
+
+export async function setOwnPinAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const ctx = await requireContext();
+    await setOwnPin(ctx, ownPinSchema.parse(formToObject(formData)));
+    revalidatePath("/profile");
+    return { ok: true, message: "PIN Anda disimpan" };
   } catch (err) {
     return toActionError(err);
   }

@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Forbidden } from "@/components/shared/forbidden";
 import { UsersManager } from "./users-manager";
 
-export const metadata: Metadata = { title: "Pengguna & Akses" };
+export const metadata: Metadata = { title: "Karyawan & Akses" };
 
 export default async function UsersPage() {
   const ctx = await requireContext();
@@ -14,7 +14,7 @@ export default async function UsersPage() {
 
   return (
     <div className="grid gap-6">
-      <PageHeader title="Pengguna & Akses" description="Tambah karyawan, atur peran dan outlet yang boleh mereka akses." />
+      <PageHeader title="Karyawan & Akses" description="Tambah karyawan, atur peran, outlet, dan PIN supervisor untuk persetujuan di kasir." />
       <UsersManager
         currentMembershipId={ctx.membershipId}
         isOwner={ctx.roleKey === "owner"}
@@ -26,6 +26,9 @@ export default async function UsersPage() {
           email: m.user.email,
           isActive: m.isActive,
           allOutlets: m.allOutlets,
+          phone: m.phone ?? "",
+          jobTitle: m.jobTitle ?? "",
+          hasPin: m.pinHash != null,
           role: m.role,
           outletIds: m.outlets.map((o) => o.outlet.id),
           outletNames: m.outlets.map((o) => o.outlet.name),

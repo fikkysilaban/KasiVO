@@ -46,7 +46,7 @@ export function UserMenu({ name, email, roleName }: { name: string; email: strin
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/profile">
-            <KeyRoundIcon /> Ubah Kata Sandi
+            <KeyRoundIcon /> Akun Saya (sandi & PIN)
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={signOut} disabled={pending}>

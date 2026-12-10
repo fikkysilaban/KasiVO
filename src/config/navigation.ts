@@ -54,7 +54,7 @@ export const NAVIGATION: NavGroup[] = [
     title: "Pengaturan",
     items: [
       { title: "Toko & Outlet", href: "/settings/store", ready: true, icon: Store, permission: "settings.view", phase: 1 },
-      { title: "Pengguna & Akses", href: "/settings/users", ready: true, icon: Users, permission: "employee.manage", phase: 1 },
+      { title: "Karyawan & Akses", href: "/settings/users", ready: true, icon: Users, permission: "employee.manage", phase: 1 },
       { title: "Log Aktivitas", href: "/settings/audit-log", ready: true, icon: ScrollText, permission: "audit.view", phase: 1 },
       { title: "Langganan", href: "/settings/billing", icon: Building2, permission: "billing.manage", phase: 4 },
     ],

@@ -28,7 +28,7 @@ test("register, manage users, enforce permissions", async ({ page }) => {
   await page.screenshot({ path: "test-results/dashboard.png", fullPage: true });
 
   // Add a cashier limited to the first outlet
-  await page.getByRole("link", { name: "Pengguna & Akses" }).click();
+  await page.getByRole("link", { name: "Karyawan & Akses" }).click();
   await page.getByLabel("Nama", { exact: true }).fill("Kasir Uji");
   await page.getByLabel("Email").fill(cashier.email);
   await page.getByLabel("Kata sandi awal").fill(cashier.password);
@@ -67,7 +67,7 @@ test("register, manage users, enforce permissions", async ({ page }) => {
   // Cashiers land on the POS (shift must be opened first)
   await expect(page).toHaveURL(/\/pos/);
   await expect(page.getByRole("button", { name: "Buka shift" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Pengguna & Akses" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Karyawan & Akses" })).toHaveCount(0);
   await page.goto("/settings/users");
   await expect(page.getByText("Anda tidak memiliki akses ke halaman ini")).toBeVisible();
   await page.setViewportSize({ width: 768, height: 1024 });

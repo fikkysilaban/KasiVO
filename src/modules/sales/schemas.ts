@@ -37,6 +37,8 @@ export const checkoutSchema = z.object({
   customerId: z.string().min(1).max(64).nullable().optional(),
   /** Bayar nanti (kasbon): the sale may be unpaid or partly paid; needs a customer. */
   payLater: z.boolean().optional().default(false),
+  /** Supervisor PIN approving a discount above the cashier limit. */
+  approvalPin: z.string().regex(/^\d{6}$/, "PIN harus 6 angka").optional(),
 }).superRefine((v, c) => {
   if (!v.payLater && v.payments.length === 0) c.addIssue({ code: "custom", path: ["payments"], message: "Pilih metode pembayaran" });
   if (v.payLater && !v.customerId) c.addIssue({ code: "custom", path: ["customerId"], message: "Pilih pelanggan untuk transaksi bayar nanti" });
