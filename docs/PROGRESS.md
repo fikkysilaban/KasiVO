@@ -51,10 +51,21 @@ Order: products → inventory → POS checkout → receipts → transactions/ref
   - Users without `product.cost.view` never see or change cost prices.
   - Tests: unit (rupiah/quantity parsing), integration (`tests/integration/catalog.test.ts`), e2e (`tests/e2e/products.spec.ts`).
 
+- Inventory (`src/modules/inventory`, `/inventory`, `/inventory/stock-in`, `/inventory/stock-out`, `/inventory/opname`, `/inventory/movements`)
+  - `applyStockMovement` is the only way stock changes: locks the StockLevel row (`FOR UPDATE`), refuses negative stock unless the
+    product allows it, and writes an immutable StockMovement with before/after quantities. POS checkout will reuse it.
+  - Stock in with optional unit cost updates the weighted average cost (recorded in price history); stock out needs a reason.
+  - Stock count (stok opname) re-reads system stock under lock at posting time; numbered `ADJ/<outlet>/<YYYYMMDD>/0001`
+    via `src/lib/sequence.ts` (same numbering will serve sales receipts).
+  - Stock list with low/out-of-stock filters, inventory value (cost permission only), per-product movement history.
+  - Tests: integration (`tests/integration/inventory.test.ts`, incl. 5 concurrent stock-outs on 3 units → exactly 3 succeed), e2e (`tests/e2e/inventory.spec.ts`).
+
 ### Remaining
-- Inventory, POS checkout, receipts, transactions/refunds, cashier shifts, product images (needs Vercel Blob).
+- POS checkout, receipts, transactions/refunds, cashier shifts, product images (needs Vercel Blob).
 
 ### Known limitations (products)
 - Variant mode (with/without variants) cannot be switched after creation; an existing option value cannot be renamed.
-- Stock quantity is only changed through Inventory (next module).
+- Stock quantity is only changed through Inventory.
+- The inventory product picker loads up to 5,000 variants into the page; a server-side search will replace it if a store grows past that.
+- Stock transfer between outlets is Phase 4 (multi-outlet).
 

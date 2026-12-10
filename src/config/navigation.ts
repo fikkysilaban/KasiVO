@@ -36,7 +36,7 @@ export const NAVIGATION: NavGroup[] = [
     title: "Produk & Stok",
     items: [
       { title: "Produk", href: "/products", ready: true, icon: Package, permission: "product.view", phase: 2 },
-      { title: "Inventori", href: "/inventory", icon: Boxes, permission: "inventory.view", phase: 2 },
+      { title: "Inventori", href: "/inventory", ready: true, icon: Boxes, permission: "inventory.view", phase: 2 },
     ],
   },
   {
