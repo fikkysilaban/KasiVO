@@ -54,6 +54,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "user.pin.clear": "Menghapus PIN supervisor",
   "pos.pin.failed": "PIN supervisor salah",
   "expense.create": "Mencatat biaya",
+  "report.export": "Mengekspor laporan",
   "expense.update": "Mengubah biaya",
   "expense.delete": "Menghapus biaya",
   "expense.category.create": "Menambah kategori biaya",

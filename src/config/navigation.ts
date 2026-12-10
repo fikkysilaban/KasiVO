@@ -47,7 +47,7 @@ export const NAVIGATION: NavGroup[] = [
       { title: "Pemasok", href: "/suppliers", ready: true, icon: Truck, permission: "supplier.manage", phase: 3 },
       { title: "Pelanggan", href: "/customers", ready: true, icon: UserRound, permission: "customer.view", phase: 3 },
       { title: "Biaya Operasional", href: "/expenses", ready: true, icon: Wallet, permission: "expense.manage", phase: 3 },
-      { title: "Laporan", href: "/reports", icon: BarChart3, permission: "report.view", phase: 3 },
+      { title: "Laporan", href: "/reports", ready: true, icon: BarChart3, permission: "report.view", phase: 3 },
     ],
   },
   {

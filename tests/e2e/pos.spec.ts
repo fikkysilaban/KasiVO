@@ -108,6 +108,18 @@ test("sell with the POS and print a receipt", async ({ page, context }) => {
   await page.goto("/customers?q=0812");
   await page.getByRole("link", { name: "Sari" }).click();
   await expect(page.getByText(/INV\/OUT1\/\d{8}\/0001/).filter({ visible: true })).toBeVisible();
+
+  // Reports: today's sale shows up, and both exports download
+  await page.goto("/reports");
+  await expect(page.getByRole("cell", { name: "Laba bersih" })).toBeVisible();
+  await expect(page.getByText("Rp 54.000").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/reports.png", fullPage: true });
+  for (const [label, ext] of [["Excel", "xlsx"], ["PDF", "pdf"]] as const) {
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: label }).click()]);
+    expect(download.suggestedFilename()).toMatch(new RegExp(`^KasiVO-summary-.*\\.${ext}$`));
+  }
+  await page.getByRole("link", { name: "Per produk" }).click();
+  await expect(page.getByRole("cell", { name: "Kopi Susu Aren" })).toBeVisible();
 });
 
 test("void and refund from the transaction detail, then close the shift", async ({ page }) => {
