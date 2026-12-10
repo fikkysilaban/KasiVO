@@ -35,6 +35,7 @@ export const checkoutSchema = z.object({
     .min(1, "Pilih metode pembayaran")
     .max(5),
   note: optionalText(500),
+  customerId: z.string().min(1).max(64).nullable().optional(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

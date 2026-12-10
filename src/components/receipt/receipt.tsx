@@ -35,6 +35,7 @@ export function Receipt({ sale, width }: { sale: ReceiptData; width: 58 | 80 }) 
       <div>{s.number}</div>
       <div>{formatDateTime(when, s.outlet.timezone)}</div>
       <div>Kasir: {s.cashier.user.name}</div>
+      {s.customer && <div>Pelanggan: {s.customer.name}</div>}
       {s.status === "VOIDED" && <div className="mt-1 text-center font-bold">*** DIBATALKAN ***</div>}
       <hr className="my-2 border-dashed border-black" />
       {s.items.map((i) => (

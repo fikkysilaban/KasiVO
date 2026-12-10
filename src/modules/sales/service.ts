@@ -41,6 +41,11 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       const shift = await findOpenShift(tx, ctx);
       if (!shift) throw new UserError("Buka shift kasir terlebih dahulu");
 
+      if (input.customerId) {
+        const c = await tx.customer.findFirst({ where: { id: input.customerId, tenantId: ctx.tenantId, deletedAt: null }, select: { id: true } });
+        if (!c) throw new UserError("Pelanggan tidak ditemukan. Pilih ulang pelanggan.");
+      }
+
       const ids = [...new Set(input.items.map((i) => i.variantId))];
       const variants = await tx.productVariant.findMany({
         where: { id: { in: ids }, tenantId: ctx.tenantId, deletedAt: null },
@@ -85,6 +90,7 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       const sale = await tx.sale.create({
         data: {
           tenantId: ctx.tenantId, outletId: outlet.id, shiftId: shift.id, cashierId: ctx.membershipId, number,
+          customerId: input.customerId ?? null,
           idempotencyKey: input.idempotencyKey, status: "COMPLETED", paymentStatus: "PAID", businessDate,
           subtotal: calc.subtotal.toFixed(2), discountType: input.discount?.type ?? null, discountValue: input.discount?.value ?? null,
           discountAmount: calc.orderDiscountAmount.toFixed(2),

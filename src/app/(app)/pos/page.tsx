@@ -23,6 +23,8 @@ export default async function PosPage() {
       outletId={ctx.activeOutletId}
       canDiscount={can(ctx, "pos.discount.apply")}
       unlimitedDiscount={can(ctx, "pos.discount.unlimited")}
+      canPickCustomer={can(ctx, "customer.view")}
+      canCreateCustomer={can(ctx, "customer.manage")}
     />
   );
 }

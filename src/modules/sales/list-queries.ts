@@ -39,6 +39,7 @@ export async function listSales(ctx: AppContext, f: SaleFilter) {
       select: {
         id: true, number: true, status: true, total: true, createdAt: true,
         cashier: { select: { user: { select: { name: true } } } },
+      customer: { select: { id: true, name: true } },
         payments: { select: { method: true } },
         _count: { select: { items: true } },
       },
@@ -60,6 +61,7 @@ export async function getSaleDetail(ctx: AppContext, id: string) {
       subtotal: true, discountAmount: true, discountType: true, discountValue: true, taxMode: true, taxName: true, taxRate: true, taxAmount: true,
       serviceCharge: true, roundingAmount: true, total: true, totalCost: true, changeAmount: true, receiptToken: true,
       cashier: { select: { user: { select: { name: true } } } },
+      customer: { select: { id: true, name: true } },
       items: { orderBy: { id: "asc" }, select: { id: true, productName: true, variantName: true, sku: true, quantity: true, quantityRefunded: true, unitPrice: true, discountAmount: true, lineTotal: true, note: true } },
       payments: { orderBy: { paidAt: "asc" }, select: { id: true, method: true, amount: true, tendered: true, reference: true } },
       refunds: {

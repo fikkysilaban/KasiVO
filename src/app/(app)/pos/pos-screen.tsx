@@ -15,6 +15,8 @@ import { calculateSale, type CalcResult } from "@/modules/sales/calc";
 import { checkoutAction, type CheckoutResult } from "@/modules/sales/actions";
 import { PAYMENT_METHODS } from "@/modules/sales/schemas";
 import type { PosCatalog } from "@/modules/sales/queries";
+import type { PosCustomer } from "@/modules/customers/actions";
+import { CustomerPicker } from "./customer-picker";
 import { formatRupiah, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -27,7 +29,7 @@ type Line = {
 };
 type Method = keyof typeof PAYMENT_METHODS;
 type PaymentRow = { method: Method; amount: string; reference: string };
-type HeldCart = { id: string; at: string; lines: Line[]; discount: Discount; note: string };
+type HeldCart = { id: string; at: string; lines: Line[]; discount: Discount; note: string; customer?: PosCustomer | null };
 
 const qtyFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 });
 /** Parses Indonesian-style numbers typed by the cashier ("50.000", "1,5"); NaN when invalid. */
@@ -47,7 +49,9 @@ function useOnline() {
   );
 }
 
-export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }: { catalog: PosCatalog; outletId: string; canDiscount: boolean; unlimitedDiscount: boolean }) {
+export function PosScreen({
+  catalog, outletId, canDiscount, unlimitedDiscount, canPickCustomer, canCreateCustomer,
+}: { catalog: PosCatalog; outletId: string; canDiscount: boolean; unlimitedDiscount: boolean; canPickCustomer: boolean; canCreateCustomer: boolean }) {
   const { settings, categories, products } = catalog;
   const online = useOnline();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -56,6 +60,7 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
   const [lines, setLines] = useState<Line[]>([]);
   const [orderDiscount, setOrderDiscount] = useState<Discount>(null);
   const [note, setNote] = useState("");
+  const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [variantPick, setVariantPick] = useState<Product | null>(null);
   const [payOpen, setPayOpen] = useState(false);
@@ -148,7 +153,7 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
   }, [remainingNum]);
 
   function resetSale() {
-    setLines([]); setOrderDiscount(null); setNote(""); setEditing(null);
+    setLines([]); setOrderDiscount(null); setNote(""); setEditing(null); setCustomer(null);
     setPayments([{ method: "CASH", amount: "", reference: "" }]);
     setIdemKey(newKey());
   }
@@ -160,6 +165,7 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
       items: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity, discount: l.discount, note: l.note || undefined })),
       discount: orderDiscount,
       note: note || undefined,
+      customerId: customer?.id ?? null,
       payments: payments.map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined })),
     };
     startTransition(async () => {
@@ -257,7 +263,7 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
                   const h = held.find((x) => x.id === e.target.value);
                   if (!h) return;
                   if (lines.length) { toast.error("Kosongkan atau tahan keranjang saat ini dulu"); return; }
-                  setLines(h.lines); setOrderDiscount(h.discount); setNote(h.note); setIdemKey(newKey());
+                  setLines(h.lines); setOrderDiscount(h.discount); setNote(h.note); setCustomer(h.customer ?? null); setIdemKey(newKey());
                   saveHeld(held.filter((x) => x.id !== h.id));
                 }}>
                 <option value="">Ditahan ({held.length})</option>
@@ -265,7 +271,7 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
               </select>
             )}
             <Button variant="ghost" size="sm" disabled={!lines.length} onClick={() => {
-              saveHeld([...held, { id: newKey(), at: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), lines, discount: orderDiscount, note }]);
+              saveHeld([...held, { id: newKey(), at: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }), lines, discount: orderDiscount, note, customer }]);
               resetSale();
               toast.success("Transaksi ditahan");
             }}><PauseIcon /> Tahan</Button>
@@ -273,6 +279,8 @@ export function PosScreen({ catalog, outletId, canDiscount, unlimitedDiscount }:
             <Button variant="ghost" size="sm" asChild><Link href="/shifts">Shift</Link></Button>
           </div>
         </div>
+
+        {canPickCustomer && <CustomerPicker value={customer} onChange={setCustomer} canCreate={canCreateCustomer} />}
 
         {result && (
           <div className="m-4 grid gap-3 rounded-lg border border-success/30 bg-success/10 p-4" role="status">

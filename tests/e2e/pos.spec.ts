@@ -64,6 +64,14 @@ test("sell with the POS and print a receipt", async ({ page, context }) => {
   await page.getByRole("button", { name: /Coklat/ }).click();
   await expect(page.getByRole("button", { name: "Bayar Rp 60.000" })).toBeVisible();
 
+  // Customer: quick-create from the cart
+  await page.getByRole("button", { name: "Pilih pelanggan (opsional)" }).click();
+  await page.getByLabel("Cari pelanggan").fill("Sari");
+  await page.getByRole("button", { name: "Pelanggan baru" }).click();
+  await page.getByLabel("No. HP (opsional)").fill("+62 812 0000 9999");
+  await page.getByRole("button", { name: "Simpan pelanggan" }).click();
+  await expect(page.getByTestId("pos-customer")).toHaveText("Sari");
+
   // Order discount 10%
   await page.getByRole("textbox", { name: "Diskon transaksi" }).fill("10");
   await expect(page.getByRole("button", { name: "Bayar Rp 54.000" })).toBeVisible();
@@ -87,6 +95,7 @@ test("sell with the POS and print a receipt", async ({ page, context }) => {
   await receipt.waitForLoadState();
   await expect(receipt.getByText("TOTAL", { exact: true })).toBeVisible();
   await expect(receipt.getByText("Croissant (Coklat)")).toBeVisible();
+  await expect(receipt.getByText("Pelanggan: Sari")).toBeVisible();
   await receipt.getByRole("link", { name: "58 mm" }).click();
   await expect(receipt).toHaveURL(/w=58/);
   await receipt.screenshot({ path: "test-results/receipt-58.png", fullPage: true });
@@ -94,6 +103,11 @@ test("sell with the POS and print a receipt", async ({ page, context }) => {
   // Stock deducted
   await page.goto("/inventory?q=kopi");
   await expect(page.getByRole("cell", { name: "8 pcs" })).toBeVisible();
+
+  // Customer history
+  await page.goto("/customers?q=0812");
+  await page.getByRole("link", { name: "Sari" }).click();
+  await expect(page.getByText(/INV\/OUT1\/\d{8}\/0001/).filter({ visible: true })).toBeVisible();
 });
 
 test("void and refund from the transaction detail, then close the shift", async ({ page }) => {

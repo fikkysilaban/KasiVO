@@ -39,7 +39,7 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
       <Button variant="ghost" size="sm" asChild className="w-fit"><Link href="/transactions"><ArrowLeftIcon /> Semua transaksi</Link></Button>
       <PageHeader
         title={sale.number}
-        description={`${formatDateTime(sale.completedAt ?? sale.createdAt, tz)} · Kasir ${sale.cashier.user.name}`}
+        description={`${formatDateTime(sale.completedAt ?? sale.createdAt, tz)} · Kasir ${sale.cashier.user.name}${sale.customer ? ` · Pelanggan ${sale.customer.name}` : ""}`}
         actions={
           <>
             <SaleStatusBadge status={sale.status} />
