@@ -32,7 +32,7 @@ export async function deleteCustomerAction(_prev: ActionState, formData: FormDat
   redirect("/customers");
 }
 
-export type PosCustomer = { id: string; name: string; phone: string | null };
+export type PosCustomer = { id: string; name: string; phone: string | null; points: number };
 
 /** POS: search customers by name or phone. */
 export async function searchCustomersAction(q: string): Promise<PosCustomer[]> {

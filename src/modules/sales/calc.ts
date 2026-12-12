@@ -6,7 +6,8 @@
  * Order of calculation:
  * 1. line gross = qty × unit price; line discount (% or Rp, capped at gross); line total = gross − discount
  * 2. subtotal = Σ line totals
- * 3. order discount (% of subtotal or Rp, capped at subtotal), spread over lines pro rata
+ * 3. order discount (% of subtotal or Rp, capped at subtotal), spread over lines pro rata;
+ *    then loyalty points redeemed (Rp, capped at what is left), which do not count toward the cashier discount limit
  * 4. service charge = rate × (subtotal − order discount)
  * 5. tax on taxable lines after discount, plus their share of the service charge
  *    - EXCLUSIVE: added on top; INCLUSIVE: already inside the prices, only reported
@@ -25,6 +26,8 @@ export type CalcResult = {
   lineDiscountTotal: Money;
   subtotal: Money;
   orderDiscountAmount: Money;
+  /** Rupiah value of redeemed loyalty points actually applied (≤ requested). */
+  pointsDiscount: Money;
   serviceCharge: Money;
   taxAmount: Money;
   roundingAmount: Money;
@@ -45,7 +48,7 @@ function discountAmount(base: Money, d: DiscountInput): Money {
   return round(v.greaterThan(base) ? base : v);
 }
 
-export function calculateSale(lines: CalcLine[], orderDiscount: DiscountInput, s: CalcSettings, opts: { cashOnly?: boolean } = {}): CalcResult {
+export function calculateSale(lines: CalcLine[], orderDiscount: DiscountInput, s: CalcSettings, opts: { cashOnly?: boolean; pointsDiscount?: MoneyInput } = {}): CalcResult {
   const calcLines = lines.map((l) => {
     const q = money(l.quantity);
     if (!q.greaterThan(0)) throw new Error("Jumlah harus lebih dari 0");
@@ -57,7 +60,9 @@ export function calculateSale(lines: CalcLine[], orderDiscount: DiscountInput, s
   const lineDiscountTotal = sum(calcLines.map((l) => l.discountAmount));
   const subtotal = sum(calcLines.map((l) => l.lineTotal));
   const orderDiscountAmount = discountAmount(subtotal, orderDiscount);
-  const afterDiscount = subtotal.minus(orderDiscountAmount);
+  const afterOrder = subtotal.minus(orderDiscountAmount);
+  const pointsDiscount = discountAmount(afterOrder, opts.pointsDiscount ? { type: "FIXED", value: opts.pointsDiscount } : null);
+  const afterDiscount = afterOrder.minus(pointsDiscount);
 
   const serviceCharge = percentOf(afterDiscount, s.serviceChargeRate);
   const taxableSubtotal = sum(calcLines.filter((l) => l.taxable).map((l) => l.lineTotal));
@@ -74,7 +79,7 @@ export function calculateSale(lines: CalcLine[], orderDiscount: DiscountInput, s
 
   return {
     lines: calcLines.map(({ gross, discountAmount, lineTotal, cost }) => ({ gross, discountAmount, lineTotal, cost })),
-    grossTotal, lineDiscountTotal, subtotal, orderDiscountAmount, serviceCharge, taxAmount,
+    grossTotal, lineDiscountTotal, subtotal, orderDiscountAmount, pointsDiscount, serviceCharge, taxAmount,
     roundingAmount: total.minus(round(beforeRounding)),
     total,
     totalCost: sum(calcLines.map((l) => l.cost)),

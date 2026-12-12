@@ -62,18 +62,19 @@ async function customerStats(tenantId: string, ids: string[]) {
 export async function getCustomer(tenantId: string, id: string) {
   const c = await prisma.customer.findFirst({ where: { id, tenantId, deletedAt: null } });
   if (!c) return null;
-  const [stats, sales] = await Promise.all([
+  const [stats, sales, points] = await Promise.all([
     customerStats(tenantId, [id]),
     prisma.sale.findMany({
       where: { tenantId, customerId: id, status: { not: "OPEN" } }, orderBy: { createdAt: "desc" }, take: 50,
       select: { id: true, number: true, status: true, paymentStatus: true, total: true, createdAt: true, outlet: { select: { name: true, timezone: true } } },
     }),
+    prisma.loyaltyEntry.findMany({ where: { tenantId, customerId: id }, orderBy: { createdAt: "desc" }, take: 30 }),
   ]);
-  return { customer: c, stats: stats.get(id) ?? { count: 0, spend: "0", due: "0", last: null }, sales };
+  return { customer: c, stats: stats.get(id) ?? { count: 0, spend: "0", due: "0", last: null }, sales, points };
 }
 
 /** POS customer search: name or phone, top 8. */
 export async function searchCustomers(tenantId: string, q: string) {
   if (q.trim().length < 2) return [];
-  return prisma.customer.findMany({ where: searchWhere(tenantId, q), orderBy: { name: "asc" }, take: 8, select: { id: true, name: true, phone: true } });
+  return prisma.customer.findMany({ where: searchWhere(tenantId, q), orderBy: { name: "asc" }, take: 8, select: { id: true, name: true, phone: true, points: true } });
 }

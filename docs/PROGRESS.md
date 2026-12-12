@@ -151,3 +151,12 @@ Order approved by Christin: multi-outlet → custom roles + 2FA → loyalty poin
 - Two-step verification with Better Auth `twoFactor` plugin: TOTP via authenticator app (QR + manual key), 8 one-time
   backup codes, "trust this device 30 days", `/login/verify` step after the password. Enable/disable in Akun Saya with the
   password; audited `user.2fa.*`. Owners/Admins without 2FA get a bell reminder. Optional for everyone (not enforced).
+
+### Loyalty points (done)
+- Settings card "Program poin pelanggan" in Pengaturan Toko: on/off, Rp spent per point, Rp value per point, minimum redeem.
+- Earn: floor(sale total / earnPer) when a customer is on the sale (points never earned on the points discount).
+- Redeem in the POS pay sheet: applied as a discount after the order discount (`Sale.pointsDiscount`, part of
+  `discountAmount`), not counted toward the cashier discount limit; shown on receipt with earned points and balance.
+- Void gives back redeemed points and takes earned points; refund takes back floor(refund / earnPer) up to what the sale
+  earned; balances never go below zero (clamped). Immutable `LoyaltyEntry` ledger with balance; manual adjustment with
+  reason (customer.manage) on the customer page; audited.

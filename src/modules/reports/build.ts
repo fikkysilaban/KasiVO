@@ -3,7 +3,7 @@ import "server-only";
 import type { AppContext } from "@/lib/session";
 import { formatDateTime } from "@/lib/time";
 import { formatRupiah, money } from "@/lib/money";
-import { PAYMENT_METHODS } from "@/modules/sales/schemas";
+import { PAYMENT_LABELS } from "@/modules/sales/schemas";
 import {
   expensesByCategory, paymentMethods, salesByCashier, salesByCategory, salesByProduct, salesSummary, salesTrend, shiftReport, stockReport,
   type Granularity, type ReportRange,
@@ -106,7 +106,7 @@ export async function buildReport(ctx: AppContext, tab: ReportTab, range: Report
       };
     }
     case "payments": {
-      const rows = (await paymentMethods(ctx, range)).map((r) => ({ ...r, method: PAYMENT_METHODS[r.method as keyof typeof PAYMENT_METHODS] ?? r.method }));
+      const rows = (await paymentMethods(ctx, range)).map((r) => ({ ...r, method: PAYMENT_LABELS[r.method as keyof typeof PAYMENT_LABELS] ?? r.method }));
       return {
         ...base, kpis: [],
         tables: [{

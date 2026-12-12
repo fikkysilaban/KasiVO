@@ -9,6 +9,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { TX_OPTIONS } from "@/modules/tenancy/service";
 import { applyStockMovement } from "@/modules/inventory/service";
 import { findOpenShift } from "@/modules/shifts/service";
+import { loyaltyConfig, reverseRefundPoints, reverseSalePoints } from "@/modules/loyalty/service";
 import type { RefundInput } from "./schemas";
 
 type Tx = Prisma.TransactionClient;
@@ -34,6 +35,7 @@ export async function voidSale(ctx: AppContext, input: { saleId: string; reason:
     if (sale.payments.some((p) => p.idempotencyKey)) throw new UserError("Transaksi ini sudah menerima pelunasan, jadi tidak bisa dibatalkan.");
 
     await tx.sale.update({ where: { id: sale.id }, data: { status: "VOIDED", voidReason: input.reason, voidedById: ctx.membershipId, voidedAt: new Date() } });
+    await reverseSalePoints(tx, ctx, sale);
     const qty = new Map<string, Prisma.Decimal>();
     for (const i of sale.items) if (i.variant.product.trackStock) qty.set(i.variantId, (qty.get(i.variantId) ?? new Prisma.Decimal(0)).add(i.quantity));
     for (const id of [...qty.keys()].sort())
@@ -97,6 +99,7 @@ export async function refundSale(ctx: AppContext, input: RefundInput) {
         },
         select: { id: true, number: true, amount: true },
       });
+      await reverseRefundPoints(tx, ctx, sale, refund, loyaltyConfig(await tx.tenantSetting.findUnique({ where: { tenantId: ctx.tenantId } })));
       for (const l of lines) await tx.saleItem.update({ where: { id: l.item.id }, data: { quantityRefunded: { increment: l.quantity } } });
       await tx.sale.update({ where: { id: sale.id }, data: { status: fullyRefunded ? "REFUNDED" : "PARTIALLY_REFUNDED" } });
 

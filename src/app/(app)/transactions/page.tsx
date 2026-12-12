@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ReceiptIcon } from "lucide-react";
 import { requireContext, can } from "@/lib/session";
 import { listCashiers, listSales, SALE_STATUS_LABELS, type SaleFilter } from "@/modules/sales/list-queries";
-import { PAYMENT_METHODS } from "@/modules/sales/schemas";
+import { PAYMENT_LABELS, PAYMENT_METHODS } from "@/modules/sales/schemas";
 import { formatRupiah } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import type { PaymentMethodType, SaleStatus } from "@/generated/prisma/client";
@@ -86,7 +86,7 @@ export default async function TransactionsPage({ searchParams }: PageProps<"/tra
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(s.createdAt, tz)}</TableCell>
                     <TableCell>{s.cashier.user.name}</TableCell>
-                    <TableCell className="text-muted-foreground">{[...new Set(s.payments.map((p) => PAYMENT_METHODS[p.method]))].join(" + ")}</TableCell>
+                    <TableCell className="text-muted-foreground">{[...new Set(s.payments.map((p) => PAYMENT_LABELS[p.method]))].join(" + ")}</TableCell>
                     <TableCell className="text-right font-medium tabular-nums">{formatRupiah(s.total)}</TableCell>
                     <TableCell className="pr-5"><SaleStatusBadge status={s.status} paymentStatus={s.paymentStatus} /></TableCell>
                   </TableRow>

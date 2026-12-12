@@ -8,7 +8,7 @@ export async function getStoreSettings(ctx: AppContext) {
   const [tenant, outlet] = await Promise.all([
     prisma.tenant.findUniqueOrThrow({
       where: { id: ctx.tenantId },
-      select: { name: true, legalName: true, npwp: true, phone: true, settings: { select: { receiptHeader: true, receiptFooter: true, maxCashierDiscountPct: true, cashRoundingUnit: true } } },
+      select: { name: true, legalName: true, npwp: true, phone: true, settings: { select: { receiptHeader: true, receiptFooter: true, maxCashierDiscountPct: true, cashRoundingUnit: true, loyaltyEnabled: true, loyaltyEarnPer: true, loyaltyPointValue: true, loyaltyMinRedeem: true } } },
     }),
     prisma.outlet.findFirstOrThrow({
       where: { id: ctx.activeOutletId, tenantId: ctx.tenantId },

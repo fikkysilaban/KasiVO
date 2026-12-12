@@ -7,7 +7,7 @@ import { money } from "@/lib/money";
 import { TX_OPTIONS } from "@/modules/tenancy/service";
 import { findOpenShift } from "@/modules/shifts/service";
 import type { SalePaymentInput } from "@/modules/sales/schemas";
-import { PAYMENT_METHODS } from "@/modules/sales/schemas";
+import { PAYMENT_LABELS } from "@/modules/sales/schemas";
 import type { Prisma } from "@/generated/prisma/client";
 
 /** Outstanding amount of a sale: total minus what was actually kept (payments net of change). */
@@ -54,7 +54,7 @@ export async function recordSalePayment(ctx: AppContext, input: SalePaymentInput
       await tx.auditLog.create({
         data: {
           tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: "sale.payment", entityType: "Sale", entityId: sale.id,
-          after: { number: sale.number, method: PAYMENT_METHODS[input.method], amount: amount.toFixed(2), remaining: left.toFixed(2) },
+          after: { number: sale.number, method: PAYMENT_LABELS[input.method], amount: amount.toFixed(2), remaining: left.toFixed(2) },
         },
       });
       return { id: payment.id, amount: amount.toFixed(2), remaining: left.toFixed(2), duplicate: false };

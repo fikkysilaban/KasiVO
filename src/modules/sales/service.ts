@@ -9,10 +9,11 @@ import { TX_OPTIONS } from "@/modules/tenancy/service";
 import { applyStockMovement } from "@/modules/inventory/service";
 import { verifySupervisorPin } from "@/modules/users/pin";
 import { findOpenShift } from "@/modules/shifts/service";
+import { addPoints, loyaltyConfig, pointsFor } from "@/modules/loyalty/service";
 import { calculateSale, settlePayments } from "./calc";
 import type { CheckoutInput } from "./schemas";
 
-const SALE_RESULT = { id: true, number: true, receiptToken: true, total: true, changeAmount: true, amountPaid: true, paymentStatus: true } as const;
+const SALE_RESULT = { id: true, number: true, receiptToken: true, total: true, changeAmount: true, amountPaid: true, paymentStatus: true, pointsEarned: true, pointsRedeemed: true } as const;
 
 const asUserError = (fn: () => unknown) => {
   try {
@@ -46,9 +47,15 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       if (!shift) throw new UserError("Buka shift kasir terlebih dahulu");
 
       if (input.payLater && !ctx.permissions.has("pos.sale.paylater")) throw new UserError("Anda tidak punya izin transaksi bayar nanti");
+      const loyalty = loyaltyConfig(settings);
       if (input.customerId) {
-        const c = await tx.customer.findFirst({ where: { id: input.customerId, tenantId: ctx.tenantId, deletedAt: null }, select: { id: true } });
+        const c = await tx.customer.findFirst({ where: { id: input.customerId, tenantId: ctx.tenantId, deletedAt: null }, select: { id: true, points: true } });
         if (!c) throw new UserError("Pelanggan tidak ditemukan. Pilih ulang pelanggan.");
+        if (input.redeemPoints > 0) {
+          if (!loyalty.enabled) throw new UserError("Program poin belum aktif");
+          if (input.redeemPoints < loyalty.minRedeem) throw new UserError(`Minimal tukar ${loyalty.minRedeem} poin`);
+          if (input.redeemPoints > c.points) throw new UserError(`Poin pelanggan tidak cukup. Saldo ${c.points} poin.`);
+        }
       }
 
       const ids = [...new Set(input.items.map((i) => i.variantId))];
@@ -79,13 +86,18 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
           }),
           input.discount,
           settingsForCalc,
-          { cashOnly },
+          { cashOnly, pointsDiscount: input.redeemPoints > 0 ? money(input.redeemPoints).times(loyalty.pointValue) : undefined },
         ),
       ) as ReturnType<typeof calculateSale>;
       const maxPct = money(settings?.maxCashierDiscountPct ?? 10);
       const overLimit = hasDiscount && !ctx.permissions.has("pos.discount.unlimited") && calc.discountPercent.greaterThan(maxPct);
       if (overLimit && !approver) throw new UserError(`Diskon melebihi batas ${maxPct.toString()}% untuk peran Anda. Minta PIN supervisor.`);
       const discountApprovedById = overLimit ? approver!.id : null;
+
+      if (input.redeemPoints > 0 && !calc.pointsDiscount.equals(money(input.redeemPoints).times(loyalty.pointValue)))
+        throw new UserError("Nilai poin melebihi total belanja. Kurangi jumlah poin yang ditukar.");
+      // Points are earned on what the customer pays (after all discounts, incl. points), never on points themselves.
+      const pointsEarned = input.customerId && loyalty.enabled ? pointsFor(calc.total, loyalty) : 0;
 
       const settled = asUserError(() => settlePayments(calc.total, input.payments, { allowPartial: input.payLater })) as ReturnType<typeof settlePayments>;
       const paidNet = settled.amountPaid.minus(settled.change);
@@ -101,7 +113,8 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
           customerId: input.customerId ?? null, discountApprovedById,
           idempotencyKey: input.idempotencyKey, status: "COMPLETED", paymentStatus, businessDate,
           subtotal: calc.subtotal.toFixed(2), discountType: input.discount?.type ?? null, discountValue: input.discount?.value ?? null,
-          discountAmount: calc.orderDiscountAmount.toFixed(2),
+          discountAmount: calc.orderDiscountAmount.plus(calc.pointsDiscount).toFixed(2),
+          pointsDiscount: calc.pointsDiscount.toFixed(2), pointsRedeemed: input.redeemPoints, pointsEarned,
           taxMode: outlet.taxMode, taxName: outlet.taxMode === "NONE" ? null : outlet.taxName, taxRate: outlet.taxRate,
           taxAmount: calc.taxAmount.toFixed(2), serviceCharge: calc.serviceCharge.toFixed(2), roundingAmount: calc.roundingAmount.toFixed(2),
           total: calc.total.toFixed(2), totalCost: calc.totalCost.toFixed(2),
@@ -138,10 +151,16 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
         });
       }
 
+      if (input.customerId && input.redeemPoints > 0)
+        await addPoints(tx, ctx, { customerId: input.customerId, type: "REDEEM", points: -input.redeemPoints, saleId: sale.id, note: number });
+      if (input.customerId && pointsEarned > 0)
+        await addPoints(tx, ctx, { customerId: input.customerId, type: "EARN", points: pointsEarned, saleId: sale.id, note: number });
+
       await tx.auditLog.create({
         data: {
           tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: "sale.create", entityType: "Sale", entityId: sale.id,
           after: { number, total: calc.total.toFixed(2), items: input.items.length, payments: settled.payments.map((p) => p.method), ...(paymentStatus !== "PAID" ? { paymentStatus, due: calc.total.minus(paidNet).toFixed(2) } : {}),
+            ...(input.redeemPoints ? { pointsRedeemed: input.redeemPoints, pointsDiscount: calc.pointsDiscount.toFixed(2) } : {}),
             ...(discountApprovedById ? { discountPercent: calc.discountPercent.toFixed(2), discountApprovedBy: approver!.name } : {}) },
         },
       });

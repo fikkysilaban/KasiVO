@@ -18,13 +18,13 @@ export async function saveCustomer(ctx: AppContext, input: CustomerInput) {
       if (input.id) {
         const cur = await tx.customer.findFirst({ where: { id: input.id, tenantId: ctx.tenantId, deletedAt: null } });
         if (!cur) throw new UserError("Pelanggan tidak ditemukan");
-        const c = await tx.customer.update({ where: { id: cur.id }, data, select: { id: true, name: true, phone: true } });
+        const c = await tx.customer.update({ where: { id: cur.id }, data, select: { id: true, name: true, phone: true, points: true } });
         await tx.auditLog.create({
           data: { tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: "customer.update", entityType: "Customer", entityId: c.id, before: { name: cur.name, phone: cur.phone }, after: { name: c.name, phone: c.phone } },
         });
         return c;
       }
-      const c = await tx.customer.create({ data: { tenantId: ctx.tenantId, ...data }, select: { id: true, name: true, phone: true } });
+      const c = await tx.customer.create({ data: { tenantId: ctx.tenantId, ...data }, select: { id: true, name: true, phone: true, points: true } });
       await tx.auditLog.create({
         data: { tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: "customer.create", entityType: "Customer", entityId: c.id, after: { name: c.name, phone: c.phone } },
       });

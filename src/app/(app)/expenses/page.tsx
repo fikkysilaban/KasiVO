@@ -6,7 +6,7 @@ import { formatRupiah } from "@/lib/money";
 import { imagesEnabled } from "@/modules/catalog/images";
 import { ensureExpenseCategories } from "@/modules/expenses/service";
 import { listExpenseCategories, listExpenses } from "@/modules/expenses/queries";
-import { PAYMENT_METHODS } from "@/modules/sales/schemas";
+import { PAYMENT_LABELS } from "@/modules/sales/schemas";
 import { PageHeader } from "@/components/shared/page-header";
 import { Forbidden } from "@/components/shared/forbidden";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -85,7 +85,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
                       <TableCell>
                         <div className="font-medium">{e.description}</div>
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                          {PAYMENT_METHODS[e.method]} · {e.createdBy.user.name}
+                          {PAYMENT_LABELS[e.method]} · {e.createdBy.user.name}
                           {e.attachmentUrl && <a href={e.attachmentUrl} target="_blank" rel="noopener" className="inline-flex items-center gap-0.5 text-primary hover:underline"><ImageIcon className="size-3" /> Nota</a>}
                         </div>
                       </TableCell>

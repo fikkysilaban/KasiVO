@@ -174,6 +174,10 @@ model TenantSetting {
   cashRoundingUnit       Decimal  @default(0) @db.Decimal(15, 2) // 0 = off, e.g. 100 = round to Rp 100
   receiptHeader          String?  @db.VarChar(500)
   receiptFooter          String?  @db.VarChar(500)
+  loyaltyEnabled         Boolean  @default(false)
+  loyaltyEarnPer         Decimal  @default(10000) @db.Decimal(15, 2) // Rp spent per 1 point
+  loyaltyPointValue      Decimal  @default(100) @db.Decimal(15, 2) // Rp value of 1 point when redeemed
+  loyaltyMinRedeem       Int      @default(10)
   locale                 String   @default("id-ID") @db.VarChar(10)
   updatedAt              DateTime @updatedAt @db.Timestamptz(6)
 
@@ -577,12 +581,14 @@ model Customer {
   email     String?   @db.VarChar(160)
   address   String?   @db.VarChar(500)
   note      String?   @db.VarChar(500)
+  points    Int       @default(0) // loyalty balance, changed only through LoyaltyEntry
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
   updatedAt DateTime  @updatedAt @db.Timestamptz(6)
   deletedAt DateTime? @db.Timestamptz(6)
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  sales  Sale[]
+  tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sales          Sale[]
+  loyaltyEntries LoyaltyEntry[]
 
   @@unique([tenantId, phone])
   @@index([tenantId, name])
@@ -639,6 +645,9 @@ model Sale {
   totalCost            Decimal       @default(0) @db.Decimal(15, 2) // COGS snapshot
   amountPaid           Decimal       @default(0) @db.Decimal(15, 2)
   changeAmount         Decimal       @default(0) @db.Decimal(15, 2)
+  pointsEarned         Int           @default(0)
+  pointsRedeemed       Int           @default(0)
+  pointsDiscount       Decimal       @default(0) @db.Decimal(15, 2) // part of discountAmount paid with points
   note                 String?       @db.VarChar(500)
   voidReason           String?       @db.VarChar(300)
   voidedById           String?
@@ -984,4 +993,36 @@ model TwoFactor {
   @@index([secret])
   @@index([userId])
   @@map("twoFactor")
+}
+
+// ───────────────────────────── Loyalty points (Phase 4) ─────────────────────────────
+
+enum LoyaltyEntryType {
+  EARN
+  REDEEM
+  VOID_REVERSAL
+  REFUND_REVERSAL
+  ADJUST
+}
+
+/**
+ * Immutable points ledger; Customer.points is the running balance.
+ */
+model LoyaltyEntry {
+  id           String           @id @default(cuid(2))
+  tenantId     String
+  customerId   String
+  type         LoyaltyEntryType
+  points       Int // signed
+  balanceAfter Int
+  saleId       String?
+  refundId     String?
+  note         String?          @db.VarChar(300)
+  createdById  String?
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId, createdAt])
+  @@index([saleId])
 }

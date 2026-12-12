@@ -1,5 +1,5 @@
 import type { ReceiptData } from "@/modules/receipts/queries";
-import { PAYMENT_METHODS } from "@/modules/sales/schemas";
+import { PAYMENT_LABELS } from "@/modules/sales/schemas";
 import { formatRupiah } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 
@@ -48,7 +48,8 @@ export function Receipt({ sale, width }: { sale: ReceiptData; width: 58 | 80 }) 
       ))}
       <hr className="my-2 border-dashed border-black" />
       <Line label="Subtotal" value={formatRupiah(s.subtotal)} />
-      {s.discountAmount.greaterThan(0) && <Line label="Diskon" value={`-${formatRupiah(s.discountAmount)}`} />}
+      {s.discountAmount.minus(s.pointsDiscount).greaterThan(0) && <Line label="Diskon" value={`-${formatRupiah(s.discountAmount.minus(s.pointsDiscount))}`} />}
+      {s.pointsDiscount.greaterThan(0) && <Line label={`Tukar ${s.pointsRedeemed} poin`} value={`-${formatRupiah(s.pointsDiscount)}`} />}
       {s.serviceCharge.greaterThan(0) && <Line label={`Layanan ${Number(s.outlet.serviceChargeRate)}%`} value={formatRupiah(s.serviceCharge)} />}
       {s.taxMode !== "NONE" && s.taxAmount.greaterThan(0) && (
         <Line label={`${s.taxName ?? "Pajak"} ${Number(s.taxRate)}%${s.taxMode === "INCLUSIVE" ? " (termasuk)" : ""}`} value={formatRupiah(s.taxAmount)} />
@@ -58,13 +59,20 @@ export function Receipt({ sale, width }: { sale: ReceiptData; width: 58 | 80 }) 
       <hr className="my-2 border-dashed border-black" />
       {s.payments.map((p) => (
         <div key={p.id}>
-          <Line label={p.idempotencyKey ? `Pelunasan ${PAYMENT_METHODS[p.method]}` : PAYMENT_METHODS[p.method]} value={formatRupiah(p.tendered ?? p.amount)} />
+          <Line label={p.idempotencyKey ? `Pelunasan ${PAYMENT_LABELS[p.method]}` : PAYMENT_LABELS[p.method]} value={formatRupiah(p.tendered ?? p.amount)} />
           {p.reference && <div>  Ref: {p.reference}</div>}
         </div>
       ))}
       {s.changeAmount.greaterThan(0) && <Line label="Kembalian" value={formatRupiah(s.changeAmount)} />}
       {s.paymentStatus !== "PAID" && s.status !== "VOIDED" && (
         <Line label={s.paymentStatus === "UNPAID" ? "BELUM DIBAYAR" : "SISA TAGIHAN"} value={formatRupiah(s.total.minus(s.amountPaid).plus(s.changeAmount))} bold />
+      )}
+      {s.customer && (s.pointsEarned > 0 || s.pointsRedeemed > 0) && s.status !== "VOIDED" && (
+        <>
+          <hr className="my-2 border-dashed border-black" />
+          {s.pointsEarned > 0 && <Line label="Poin didapat" value={`+${s.pointsEarned}`} />}
+          <Line label="Saldo poin saat ini" value={String(s.customer.points)} />
+        </>
       )}
       <hr className="my-2 border-dashed border-black" />
       <footer className="text-center">

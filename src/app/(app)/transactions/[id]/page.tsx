@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeftIcon, PrinterIcon } from "lucide-react";
 import { requireContext, can } from "@/lib/session";
 import { getSaleDetail } from "@/modules/sales/list-queries";
-import { PAYMENT_METHODS } from "@/modules/sales/schemas";
+import { PAYMENT_LABELS } from "@/modules/sales/schemas";
 import { formatRupiah, money, sum } from "@/lib/money";
 import { SettlePayment } from "@/components/receivables/settle-payment";
 import { businessDate, formatDateTime } from "@/lib/time";
@@ -101,9 +101,9 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
                 {!sale.roundingAmount.isZero() && row("Pembulatan", formatRupiah(sale.roundingAmount))}
                 {row("Total", formatRupiah(sale.total), true)}
                 <div className="my-2 border-t" />
-                {sale.payments.filter((p) => !p.idempotencyKey).map((p) => row(`${PAYMENT_METHODS[p.method]}${p.reference ? ` (${p.reference})` : ""}`, formatRupiah(p.tendered ?? p.amount)))}
+                {sale.payments.filter((p) => !p.idempotencyKey).map((p) => row(`${PAYMENT_LABELS[p.method]}${p.reference ? ` (${p.reference})` : ""}`, formatRupiah(p.tendered ?? p.amount)))}
                 {sale.changeAmount.greaterThan(0) && row("Kembalian", formatRupiah(sale.changeAmount))}
-                {sale.payments.filter((p) => p.idempotencyKey).map((p) => row(`Pelunasan ${PAYMENT_METHODS[p.method]} ${formatDateTime(p.paidAt, tz)}`, formatRupiah(p.amount)))}
+                {sale.payments.filter((p) => p.idempotencyKey).map((p) => row(`Pelunasan ${PAYMENT_LABELS[p.method]} ${formatDateTime(p.paidAt, tz)}`, formatRupiah(p.amount)))}
                 {unpaid && row("Sisa tagihan", formatRupiah(due), true)}
                 {refunded.greaterThan(0) && row("Sudah direfund", `- ${formatRupiah(refunded)}`)}
                 {can(ctx, "product.cost.view") && row("HPP", formatRupiah(sale.totalCost))}
@@ -143,7 +143,7 @@ export default async function SaleDetailPage({ params }: PageProps<"/transaction
             {sale.refunds.map((r) => (
               <div key={r.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 last:border-0">
                 <div>
-                  <div className="font-medium">{r.number} · {PAYMENT_METHODS[r.method]}</div>
+                  <div className="font-medium">{r.number} · {PAYMENT_LABELS[r.method]}</div>
                   <div className="text-muted-foreground">{formatDateTime(r.createdAt, tz)} · {r.createdBy.user.name} · {r.reason}{r.restock ? " · stok dikembalikan" : ""}</div>
                 </div>
                 <div className="font-semibold tabular-nums">{formatRupiah(r.amount)}</div>

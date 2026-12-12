@@ -47,6 +47,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "role.delete": "Menghapus peran",
   "user.2fa.enable": "Mengaktifkan verifikasi 2 langkah",
   "user.2fa.disable": "Menonaktifkan verifikasi 2 langkah",
+  "loyalty.adjust": "Menyesuaikan poin pelanggan",
+  "loyalty.settings.update": "Mengubah pengaturan poin",
   "stock.in": "Mencatat stok masuk",
   "stock.out": "Mencatat stok keluar",
   "stock.adjustment.post": "Memposting stok opname",

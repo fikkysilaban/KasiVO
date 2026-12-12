@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeftIcon, ReceiptIcon, ShoppingBagIcon, WalletIcon } from "lucide-react";
+import { ArrowLeftIcon, GiftIcon, ReceiptIcon, ShoppingBagIcon, WalletIcon } from "lucide-react";
+import { getLoyaltyConfig } from "@/modules/loyalty/service";
+import { LOYALTY_TYPE_LABELS } from "@/modules/loyalty/schemas";
 import { requireContext, can } from "@/lib/session";
 import { getCustomer } from "@/modules/customers/queries";
 import { formatRupiah } from "@/lib/money";
@@ -15,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SaleStatusBadge } from "../../transactions/status-badge";
 import { CustomerForm } from "../customer-form";
 import { DeleteCustomer } from "./delete-customer";
+import { AdjustPoints } from "./adjust-points";
 
 export const metadata: Metadata = { title: "Detail Pelanggan" };
 
@@ -24,14 +27,19 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const { id } = await params;
   const data = await getCustomer(ctx.tenantId, id);
   if (!data) notFound();
-  const { customer: c, stats, sales } = data;
+  const { customer: c, stats, sales, points } = data;
+  const loyalty = await getLoyaltyConfig(ctx.tenantId);
+  const tz = ctx.outlets.find((o) => o.id === ctx.activeOutletId)?.timezone;
   const canSeeSales = can(ctx, "sale.view.all") || can(ctx, "sale.view.own");
 
   return (
     <div className="grid gap-6">
       <Button variant="ghost" size="sm" asChild className="w-fit"><Link href="/customers"><ArrowLeftIcon /> Semua pelanggan</Link></Button>
       <PageHeader title={c.name} description={c.phone ?? "Tanpa nomor HP"} actions={can(ctx, "customer.manage") && <DeleteCustomer id={c.id} name={c.name} />} />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={loyalty.enabled || c.points ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-4 sm:grid-cols-3"}>
+        {(loyalty.enabled || c.points !== 0) && (
+          <StatCard label="Poin" value={`${c.points} poin`} hint={`Senilai ${formatRupiah(loyalty.pointValue.times(c.points))}`} icon={GiftIcon} />
+        )}
         <StatCard label="Jumlah transaksi" value={String(stats.count)} icon={ReceiptIcon} />
         <StatCard label="Total belanja" value={formatRupiah(stats.spend)} hint="Setelah refund" icon={ShoppingBagIcon} />
         <StatCard label="Belum dibayar" value={formatRupiah(stats.due)} icon={WalletIcon} />
@@ -64,6 +72,34 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </CardContent>
         </Card>
       </div>
+      {(loyalty.enabled || points.length > 0) && (
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle>Riwayat poin</CardTitle>
+            {can(ctx, "customer.manage") && <AdjustPoints customerId={c.id} />}
+          </CardHeader>
+          <CardContent className="px-0">
+            {points.length === 0 ? <p className="px-6 text-sm text-muted-foreground">Belum ada poin. Poin didapat dari belanja dengan pelanggan ini dipilih di kasir.</p> : (
+              <Table>
+                <TableHeader>
+                  <TableRow><TableHead className="pl-6">Waktu</TableHead><TableHead>Jenis</TableHead><TableHead>Keterangan</TableHead><TableHead className="text-right">Poin</TableHead><TableHead className="pr-6 text-right">Saldo</TableHead></TableRow>
+                </TableHeader>
+                <TableBody>
+                  {points.map((p) => (
+                    <TableRow key={p.id}>
+                      <TableCell className="whitespace-nowrap pl-6 text-muted-foreground">{formatDateTime(p.createdAt, tz)}</TableCell>
+                      <TableCell>{LOYALTY_TYPE_LABELS[p.type]}</TableCell>
+                      <TableCell className="text-muted-foreground">{p.note}</TableCell>
+                      <TableCell className={`text-right tabular-nums ${p.points < 0 ? "text-destructive" : "text-success"}`}>{p.points > 0 ? `+${p.points}` : p.points}</TableCell>
+                      <TableCell className="pr-6 text-right tabular-nums">{p.balanceAfter}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

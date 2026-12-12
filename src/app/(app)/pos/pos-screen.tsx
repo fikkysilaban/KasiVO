@@ -63,6 +63,8 @@ export function PosScreen({
   const [customer, setCustomer] = useState<PosCustomer | null>(null);
   const [payLater, setPayLater] = useState(false);
   const [approvalPin, setApprovalPin] = useState("");
+  // Typed points belong to one customer; picking another customer clears them.
+  const [redeemFor, setRedeemFor] = useState<{ customerId: string | null; value: string }>({ customerId: null, value: "" });
   const [editing, setEditing] = useState<string | null>(null);
   const [variantPick, setVariantPick] = useState<Product | null>(null);
   const [payOpen, setPayOpen] = useState(false);
@@ -119,6 +121,15 @@ export function PosScreen({
     toast.error(`Produk "${code}" tidak ditemukan`);
   };
 
+  // Loyalty points (Phase 4): redeemed as a discount, only with a customer who has enough points.
+  const loyalty = settings.loyalty;
+  const redeem = redeemFor.customerId === (customer?.id ?? null) ? redeemFor.value : "";
+  const setRedeem = (value: string) => setRedeemFor({ customerId: customer?.id ?? null, value });
+  const canRedeem = loyalty != null && customer != null && customer.points >= loyalty.minRedeem;
+  const redeemTyped = canRedeem ? Math.min(Number.parseInt(redeem || "0", 10) || 0, customer!.points) : 0;
+  const redeemPoints = canRedeem && redeemTyped >= loyalty!.minRedeem ? redeemTyped : 0;
+
+
   // Totals for display. The server recomputes everything from database prices.
   const cashOnly = payments.every((p) => p.method === "CASH");
   const calc: CalcResult | null = useMemo(() => {
@@ -128,12 +139,12 @@ export function PosScreen({
         lines.map((l) => ({ quantity: parseNum(l.quantity, "qty") || 0, unitPrice: l.price, taxable: l.taxable, discount: l.discount && { type: l.discount.type, value: parseNum(l.discount.value) || 0 } })),
         orderDiscount && { type: orderDiscount.type, value: parseNum(orderDiscount.value) || 0 },
         settings,
-        { cashOnly },
+        { cashOnly, pointsDiscount: redeemPoints > 0 && loyalty ? redeemPoints * Number(loyalty.pointValue) : undefined },
       );
     } catch {
       return null;
     }
-  }, [lines, orderDiscount, settings, cashOnly]);
+  }, [lines, orderDiscount, settings, cashOnly, redeemPoints, loyalty]);
   const invalidQty = lines.some((l) => !(parseNum(l.quantity, "qty") > 0));
   const overDiscount = !unlimitedDiscount && calc != null && calc.discountPercent.greaterThan(settings.maxDiscountPct);
   const stockShort = lines.filter((l) => l.trackStock && !l.allowNegative && parseNum(l.quantity, "qty") > Number(l.stock));
@@ -159,7 +170,7 @@ export function PosScreen({
   }, [remainingNum]);
 
   function resetSale() {
-    setLines([]); setOrderDiscount(null); setNote(""); setEditing(null); setCustomer(null); setApprovalPin("");
+    setLines([]); setOrderDiscount(null); setNote(""); setEditing(null); setCustomer(null); setApprovalPin(""); setRedeemFor({ customerId: null, value: "" });
     setPayments([{ method: "CASH", amount: "", reference: "" }]);
     setIdemKey(newKey());
   }
@@ -173,6 +184,7 @@ export function PosScreen({
       note: note || undefined,
       customerId: customer?.id ?? null,
       payLater,
+      redeemPoints,
       ...(overDiscount ? { approvalPin } : {}),
       payments: payments.filter((p) => !(payLater && p.method === "CASH" && !(parseNum(p.amount) > 0))).map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined })),
     };
@@ -299,6 +311,11 @@ export function PosScreen({
               <div>Total<div className="text-lg font-semibold">{formatRupiah(result.total)}</div></div>
               <div>Kembalian<div className="text-lg font-semibold">{formatRupiah(result.change)}</div></div>
               {Number(result.due) > 0 && <div className="col-span-2 text-warning">Sisa tagihan (piutang)<div className="text-lg font-semibold">{formatRupiah(result.due)}</div></div>}
+              {(result.pointsEarned > 0 || result.pointsRedeemed > 0) && (
+                <div className="col-span-2 text-xs text-muted-foreground">
+                  {result.pointsRedeemed > 0 && `Tukar ${result.pointsRedeemed} poin. `}{result.pointsEarned > 0 && `Pelanggan dapat ${result.pointsEarned} poin.`}
+                </div>
+              )}
             </div>
             <div className="flex gap-2">
               {result.receiptToken && (
@@ -363,6 +380,7 @@ export function PosScreen({
               <dl className="grid gap-1">
                 <Row label="Subtotal" value={formatRupiah(calc.subtotal)} />
                 {calc.orderDiscountAmount.greaterThan(0) && <Row label="Diskon" value={`- ${formatRupiah(calc.orderDiscountAmount)}`} />}
+                {calc.pointsDiscount.greaterThan(0) && <Row label={`Tukar ${redeemPoints} poin`} value={`- ${formatRupiah(calc.pointsDiscount)}`} />}
                 {calc.serviceCharge.greaterThan(0) && <Row label={`Biaya layanan ${settings.serviceChargeRate}%`} value={formatRupiah(calc.serviceCharge)} />}
                 {settings.taxMode !== "NONE" && calc.taxAmount.greaterThan(0) && (
                   <Row label={`${settings.taxName ?? "Pajak"} ${Number(settings.taxRate)}%${settings.taxMode === "INCLUSIVE" ? " (termasuk)" : ""}`} value={formatRupiah(calc.taxAmount)} />
@@ -418,6 +436,25 @@ export function PosScreen({
             <SheetDescription>Total {formatRupiah(total)}</SheetDescription>
           </SheetHeader>
           <div className="grid gap-4 px-4 pb-6">
+            {canRedeem && (
+              <div className="grid gap-2 rounded-lg border border-dashed p-3">
+                <Label htmlFor="redeem-points">Tukar poin {customer!.name}</Label>
+                <div className="flex items-center gap-2">
+                  <Input id="redeem-points" inputMode="numeric" className="h-9 w-32" placeholder="0" value={redeem}
+                    onChange={(e) => { setRedeem(e.target.value.replace(/\D/g, "").slice(0, 8)); setPayments([{ method: "CASH", amount: "", reference: "" }]); }} />
+                  <Button type="button" variant="outline" size="sm" onClick={() => {
+                    const maxByTotal = Math.floor((calc ? calc.total.plus(calc.pointsDiscount).toNumber() : 0) / Number(loyalty!.pointValue));
+                    setRedeem(String(Math.min(customer!.points, maxByTotal)));
+                    setPayments([{ method: "CASH", amount: "", reference: "" }]);
+                  }}>Pakai maksimal</Button>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Saldo {customer!.points} poin · 1 poin = {formatRupiah(loyalty!.pointValue)} · minimal {loyalty!.minRedeem} poin
+                  {redeemTyped > 0 && redeemTyped < loyalty!.minRedeem ? ". Belum mencapai minimal." : ""}
+                  {calc && calc.pointsDiscount.greaterThan(0) ? ` · potongan ${formatRupiah(calc.pointsDiscount)}` : ""}
+                </p>
+              </div>
+            )}
             {canPayLater && (
               <div className="grid gap-1 rounded-lg border border-dashed p-3">
                 <label className="flex items-center gap-2 text-sm font-medium">

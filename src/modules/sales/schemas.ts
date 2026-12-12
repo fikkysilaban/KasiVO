@@ -10,6 +10,9 @@ export const PAYMENT_METHODS = {
   OTHER: "Lainnya",
 } as const;
 
+/** Labels for stored payment methods (same set the cashier can choose). */
+export const PAYMENT_LABELS = PAYMENT_METHODS;
+
 const discount = z
   .object({ type: z.enum(["PERCENT", "FIXED"]), value: rupiahString("Diskon") })
   .nullable()
@@ -37,11 +40,14 @@ export const checkoutSchema = z.object({
   customerId: z.string().min(1).max(64).nullable().optional(),
   /** Bayar nanti (kasbon): the sale may be unpaid or partly paid; needs a customer. */
   payLater: z.boolean().optional().default(false),
+  /** Loyalty points the customer redeems as a discount on this sale. */
+  redeemPoints: z.coerce.number().int("Poin harus bilangan bulat").min(0).max(10_000_000).optional().default(0),
   /** Supervisor PIN approving a discount above the cashier limit. */
   approvalPin: z.string().regex(/^\d{6}$/, "PIN harus 6 angka").optional(),
 }).superRefine((v, c) => {
   if (!v.payLater && v.payments.length === 0) c.addIssue({ code: "custom", path: ["payments"], message: "Pilih metode pembayaran" });
   if (v.payLater && !v.customerId) c.addIssue({ code: "custom", path: ["customerId"], message: "Pilih pelanggan untuk transaksi bayar nanti" });
+  if (v.redeemPoints > 0 && !v.customerId) c.addIssue({ code: "custom", path: ["redeemPoints"], message: "Pilih pelanggan untuk menukar poin" });
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;

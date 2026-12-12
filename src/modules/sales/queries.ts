@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 export async function getPosCatalog(tenantId: string, outletId: string) {
   const [outlet, settings, categories, products] = await Promise.all([
     prisma.outlet.findFirstOrThrow({ where: { id: outletId, tenantId }, select: { name: true, taxMode: true, taxName: true, taxRate: true, serviceChargeRate: true } }),
-    prisma.tenantSetting.findUnique({ where: { tenantId }, select: { cashRoundingUnit: true, maxCashierDiscountPct: true } }),
+    prisma.tenantSetting.findUnique({ where: { tenantId }, select: { cashRoundingUnit: true, maxCashierDiscountPct: true, loyaltyEnabled: true, loyaltyEarnPer: true, loyaltyPointValue: true, loyaltyMinRedeem: true } }),
     prisma.category.findMany({ where: { tenantId, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
     prisma.product.findMany({
       where: { tenantId, deletedAt: null, status: "ACTIVE", variants: { some: { isActive: true, deletedAt: null } } },
@@ -26,6 +26,9 @@ export async function getPosCatalog(tenantId: string, outletId: string) {
       outletName: outlet.name,
       taxMode: outlet.taxMode, taxName: outlet.taxName, taxRate: outlet.taxRate.toString(), serviceChargeRate: outlet.serviceChargeRate.toString(),
       cashRoundingUnit: (settings?.cashRoundingUnit ?? 0).toString(), maxDiscountPct: (settings?.maxCashierDiscountPct ?? 10).toString(),
+      loyalty: settings?.loyaltyEnabled
+        ? { pointValue: settings.loyaltyPointValue.toString(), earnPer: settings.loyaltyEarnPer.toString(), minRedeem: settings.loyaltyMinRedeem }
+        : null,
     },
     categories,
     products: products.map((p) => ({
