@@ -11,6 +11,23 @@ export const MOCK_CALLBACK_TOKEN = "mock-callback-token";
 
 type Inv = { id: string; external_id: string; amount: number; status: string; paid_amount?: number; paid_at?: string; success_redirect_url: string };
 
+type Pr = { payment_request_id: string; reference_id: string; request_amount: number; status: string; updated: string };
+
+/** Payment requests (QRIS) created by stores, so a test can "pay" one and send the store's webhook. */
+export const qrisRequests = new Map<string, Pr>();
+
+/** Simulates the customer paying a QRIS: marks it succeeded and posts the webhook to the store's URL. */
+export async function payQris(webhookUrl: string, token: string, ref?: string) {
+  const pr = ref ? qrisRequests.get(ref) : [...qrisRequests.values()].at(-1);
+  if (!pr) throw new Error("no QRIS payment request");
+  Object.assign(pr, { status: "SUCCEEDED", updated: new Date().toISOString() });
+  return fetch(webhookUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-callback-token": token },
+    body: JSON.stringify({ event: "payment.capture", data: { payment_request_id: pr.payment_request_id, reference_id: pr.reference_id, status: "SUCCEEDED" } }),
+  });
+}
+
 export function startXenditMock(appUrl: string): Promise<Server> {
   const invoices = new Map<string, Inv>();
   let n = 0;
@@ -25,6 +42,22 @@ export function startXenditMock(appUrl: string): Promise<Server> {
       const id = `mockinv_${Date.now()}_${++n}`;
       invoices.set(id, { id, external_id: b.external_id, amount: b.amount, status: "PENDING", success_redirect_url: b.success_redirect_url });
       return json(200, { id, external_id: b.external_id, amount: b.amount, status: "PENDING", invoice_url: `http://localhost:${MOCK_PORT}/pay/${id}`, expiry_date: new Date(Date.now() + b.invoice_duration * 1000).toISOString() });
+    }
+    if (req.method === "POST" && url.pathname === "/v3/payment_requests") {
+      if (req.headers["api-version"] !== "2024-11-11") return json(400, { error_code: "API_VERSION_REQUIRED" });
+      let raw = "";
+      for await (const c of req) raw += c;
+      const b = JSON.parse(raw);
+      if (b.channel_code !== "QRIS") return json(400, { error_code: "UNSUPPORTED_CHANNEL" });
+      const id = `pr-mock-${Date.now()}-${++n}`;
+      const pr = { payment_request_id: id, reference_id: b.reference_id, request_amount: b.request_amount, status: "REQUIRES_ACTION", updated: new Date().toISOString() };
+      qrisRequests.set(id, pr);
+      return json(201, { ...pr, actions: [{ type: "PRESENT_TO_CUSTOMER", descriptor: "QR_STRING", value: `00020101021226670016ID.CO.QRIS.WWW${id}5303360540${b.request_amount}6304ABCD` }] });
+    }
+    const prGet = url.pathname.match(/^\/v3\/payment_requests\/(.+)$/);
+    if (req.method === "GET" && prGet) {
+      const pr = qrisRequests.get(decodeURIComponent(prGet[1]));
+      return pr ? json(200, { ...pr, captures: pr.status === "SUCCEEDED" ? [{ capture_amount: pr.request_amount }] : [] }) : json(404, { error_code: "DATA_NOT_FOUND" });
     }
     const get = url.pathname.match(/^\/v2\/invoices\/(.+)$/);
     if (req.method === "GET" && get) {

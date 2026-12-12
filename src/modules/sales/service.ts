@@ -10,6 +10,7 @@ import { applyStockMovement } from "@/modules/inventory/service";
 import { verifySupervisorPin } from "@/modules/users/pin";
 import { findOpenShift } from "@/modules/shifts/service";
 import { addPoints, loyaltyConfig, pointsFor } from "@/modules/loyalty/service";
+import { claimQrisPayment } from "@/modules/qris/service";
 import { calculateSale, settlePayments } from "./calc";
 import type { CheckoutInput } from "./schemas";
 
@@ -99,7 +100,13 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
       // Points are earned on what the customer pays (after all discounts, incl. points), never on points themselves.
       const pointsEarned = input.customerId && loyalty.enabled ? pointsFor(calc.total, loyalty) : 0;
 
-      const settled = asUserError(() => settlePayments(calc.total, input.payments, { allowPartial: input.payLater })) as ReturnType<typeof settlePayments>;
+      // Dynamic QRIS: the payment must be paid, unused, from this outlet, and match its payment line exactly.
+      const gwLine = input.payments.find((p) => p.gatewayPaymentId);
+      const gwPayment = gwLine ? await claimQrisPayment(tx, ctx, gwLine.gatewayPaymentId!, money(gwLine.amount ?? 0)) : null;
+      const payments = gwPayment
+        ? input.payments.map((p) => (p === gwLine ? { ...p, reference: `QRIS ${gwPayment.referenceId}` } : p))
+        : input.payments;
+      const settled = asUserError(() => settlePayments(calc.total, payments, { allowPartial: input.payLater })) as ReturnType<typeof settlePayments>;
       const paidNet = settled.amountPaid.minus(settled.change);
       const paymentStatus = paidNet.greaterThanOrEqualTo(calc.total) ? "PAID" : paidNet.greaterThan(0) ? "PARTIAL" : "UNPAID";
       const now = new Date();
@@ -139,6 +146,8 @@ export async function checkout(ctx: AppContext, input: CheckoutInput) {
         },
         select: SALE_RESULT,
       });
+
+      if (gwPayment) await tx.gatewayPayment.update({ where: { id: gwPayment.id }, data: { saleId: sale.id } });
 
       // Stock: one movement per variant, locked in a stable order.
       const qtyByVariant = new Map<string, Prisma.Decimal>();

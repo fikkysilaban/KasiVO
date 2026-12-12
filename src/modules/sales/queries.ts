@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 
 /** Everything the POS screen needs for one outlet, loaded once per visit. */
 export async function getPosCatalog(tenantId: string, outletId: string) {
-  const [outlet, settings, categories, products] = await Promise.all([
+  const [outlet, settings, categories, products, gateway] = await Promise.all([
     prisma.outlet.findFirstOrThrow({ where: { id: outletId, tenantId }, select: { name: true, taxMode: true, taxName: true, taxRate: true, serviceChargeRate: true } }),
     prisma.tenantSetting.findUnique({ where: { tenantId }, select: { cashRoundingUnit: true, maxCashierDiscountPct: true, loyaltyEnabled: true, loyaltyEarnPer: true, loyaltyPointValue: true, loyaltyMinRedeem: true } }),
     prisma.category.findMany({ where: { tenantId, deletedAt: null }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } }),
@@ -20,6 +20,7 @@ export async function getPosCatalog(tenantId: string, outletId: string) {
         },
       },
     }),
+    prisma.paymentGateway.findUnique({ where: { tenantId }, select: { isActive: true, isLive: true } }),
   ]);
   return {
     settings: {
@@ -29,6 +30,8 @@ export async function getPosCatalog(tenantId: string, outletId: string) {
       loyalty: settings?.loyaltyEnabled
         ? { pointValue: settings.loyaltyPointValue.toString(), earnPer: settings.loyaltyEarnPer.toString(), minRedeem: settings.loyaltyMinRedeem }
         : null,
+      /** Dynamic QRIS through the store's own gateway; null = manual QRIS only. */
+      qrisDynamic: gateway?.isActive ? { live: gateway.isLive } : null,
     },
     categories,
     products: products.map((p) => ({

@@ -17,6 +17,7 @@ import { PAYMENT_METHODS } from "@/modules/sales/schemas";
 import type { PosCatalog } from "@/modules/sales/queries";
 import type { PosCustomer } from "@/modules/customers/actions";
 import { CustomerPicker } from "./customer-picker";
+import { QrisPanel } from "./qris-panel";
 import { formatRupiah, money } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -28,7 +29,7 @@ type Line = {
   quantity: string; discount: Discount; note: string; taxable: boolean; trackStock: boolean; allowNegative: boolean; stock: string;
 };
 type Method = keyof typeof PAYMENT_METHODS;
-type PaymentRow = { method: Method; amount: string; reference: string };
+type PaymentRow = { method: Method; amount: string; reference: string; gatewayPaymentId?: string };
 type HeldCart = { id: string; at: string; lines: Line[]; discount: Discount; note: string; customer?: PosCustomer | null };
 
 const qtyFmt = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3 });
@@ -156,11 +157,14 @@ export function PosScreen({
   const tendered = cashRow ? money(parseNum(cashRow.amount) || 0) : money(0);
   const remaining = total.minus(nonCash);
   const change = cashRow ? tendered.minus(remaining) : money(0);
-  const payReady = calc != null && !nonCash.greaterThan(total) && (cashRow ? !change.isNegative() : remaining.isZero());
+  // Dynamic QRIS (store gateway): a QRIS line counts only once the gateway confirmed it.
+  const dynamicQris = settings.qrisDynamic != null;
+  const qrisUnpaid = dynamicQris && payments.some((p) => p.method === "QRIS" && !p.gatewayPaymentId);
+  const payReady = calc != null && !qrisUnpaid && !nonCash.greaterThan(total) && (cashRow ? !change.isNegative() : remaining.isZero());
   // Pay later: whatever is not paid now becomes the customer's receivable.
   const laterPaid = nonCash.plus(cashRow ? money(Math.min(tendered.toNumber(), Math.max(0, remaining.toNumber()))) : 0);
   const laterDue = total.minus(laterPaid);
-  const laterReady = calc != null && customer != null && !nonCash.greaterThan(total);
+  const laterReady = calc != null && customer != null && !qrisUnpaid && !nonCash.greaterThan(total);
 
   const remainingNum = Math.max(0, remaining.toNumber());
   const quickCash = useMemo(() => {
@@ -186,7 +190,7 @@ export function PosScreen({
       payLater,
       redeemPoints,
       ...(overDiscount ? { approvalPin } : {}),
-      payments: payments.filter((p) => !(payLater && p.method === "CASH" && !(parseNum(p.amount) > 0))).map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined })),
+      payments: payments.filter((p) => !(payLater && p.method === "CASH" && !(parseNum(p.amount) > 0))).map((p) => (p.method === "CASH" ? { method: p.method, tendered: p.amount || remaining.toFixed(2) } : { method: p.method, amount: p.amount, reference: p.reference || undefined, gatewayPaymentId: p.gatewayPaymentId })),
     };
     startTransition(async () => {
       try {
@@ -495,17 +499,30 @@ export function PosScreen({
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2">
-                    <div className="grid gap-1">
+                    <div className={cn("grid gap-1", dynamicQris && p.method === "QRIS" && "col-span-2")}>
                       <Label htmlFor={`pay-${idx}`}>Nominal</Label>
-                      <Input id={`pay-${idx}`} inputMode="numeric" value={p.amount} onChange={(e) => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, amount: e.target.value } : x)))} />
+                      <Input id={`pay-${idx}`} inputMode="numeric" value={p.amount} disabled={Boolean(p.gatewayPaymentId)}
+                        onChange={(e) => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, amount: e.target.value } : x)))} />
                     </div>
-                    <div className="grid gap-1">
-                      <Label htmlFor={`ref-${idx}`}>No. referensi</Label>
-                      <Input id={`ref-${idx}`} placeholder="Opsional" maxLength={100} value={p.reference} onChange={(e) => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, reference: e.target.value } : x)))} />
-                    </div>
-                    {p.method === "QRIS" || p.method === "EWALLET" ? (
-                      <p className="col-span-2 text-xs text-muted-foreground">Pastikan pembayaran sudah masuk di aplikasi QRIS/e-wallet Anda sebelum menyimpan.</p>
-                    ) : null}
+                    {dynamicQris && p.method === "QRIS" ? (
+                      <QrisPanel
+                        amount={parseNum(p.amount) || 0}
+                        paidId={p.gatewayPaymentId}
+                        test={!settings.qrisDynamic!.live}
+                        onPaid={(id, amount) => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, amount: String(Number(amount)), gatewayPaymentId: id } : x)))}
+                        onReset={() => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, gatewayPaymentId: undefined } : x)))}
+                      />
+                    ) : (
+                      <>
+                        <div className="grid gap-1">
+                          <Label htmlFor={`ref-${idx}`}>No. referensi</Label>
+                          <Input id={`ref-${idx}`} placeholder="Opsional" maxLength={100} value={p.reference} onChange={(e) => setPayments((ps) => ps.map((x, j) => (j === idx ? { ...x, reference: e.target.value } : x)))} />
+                        </div>
+                        {p.method === "QRIS" || p.method === "EWALLET" ? (
+                          <p className="col-span-2 text-xs text-muted-foreground">Pastikan pembayaran sudah masuk di aplikasi QRIS/e-wallet Anda sebelum menyimpan.</p>
+                        ) : null}
+                      </>
+                    )}
                   </div>
                 )}
                 {payments.length > 1 && (

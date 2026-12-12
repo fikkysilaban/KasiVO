@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, Boxes, HandCoins, PackagePlus, Building2, ClipboardList, LayoutDashboard, Package, Receipt, ScrollText,
-  ShoppingCart, Truck, ArrowLeftRight, MapPin, ShieldCheck, Users, UserRound, Wallet, Store,
+  ShoppingCart, Truck, ArrowLeftRight, MapPin, ShieldCheck, Users, UserRound, Wallet, Store, QrCode,
 } from "lucide-react";
 import type { PermissionKey } from "@/lib/permissions";
 
@@ -55,6 +55,7 @@ export const NAVIGATION: NavGroup[] = [
     title: "Pengaturan",
     items: [
       { title: "Pengaturan Toko", href: "/settings/store", ready: true, icon: Store, permission: "settings.view", phase: 1 },
+      { title: "Pembayaran QRIS", href: "/settings/payments", ready: true, icon: QrCode, permission: "settings.view", phase: 4 },
       { title: "Outlet", href: "/settings/outlets", ready: true, icon: MapPin, permission: "settings.view", phase: 4 },
       { title: "Karyawan & Akses", href: "/settings/users", ready: true, icon: Users, permission: "employee.manage", phase: 1 },
       { title: "Peran & Izin", href: "/settings/roles", ready: true, icon: ShieldCheck, permission: "employee.manage", phase: 4 },

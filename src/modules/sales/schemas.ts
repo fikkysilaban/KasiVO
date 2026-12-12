@@ -33,6 +33,8 @@ export const checkoutSchema = z.object({
         amount: rupiahString("Nominal").optional(),
         tendered: rupiahString("Uang diterima").optional(),
         reference: optionalText(100),
+        /** Dynamic QRIS paid through the store's gateway (QRIS only). */
+        gatewayPaymentId: z.string().min(1).max(64).optional(),
       }),
     )
     .max(5),
@@ -47,6 +49,9 @@ export const checkoutSchema = z.object({
 }).superRefine((v, c) => {
   if (!v.payLater && v.payments.length === 0) c.addIssue({ code: "custom", path: ["payments"], message: "Pilih metode pembayaran" });
   if (v.payLater && !v.customerId) c.addIssue({ code: "custom", path: ["customerId"], message: "Pilih pelanggan untuk transaksi bayar nanti" });
+  const gw = v.payments.filter((p) => p.gatewayPaymentId);
+  if (gw.length > 1) c.addIssue({ code: "custom", path: ["payments"], message: "Hanya satu pembayaran QRIS dinamis per transaksi" });
+  if (gw.some((p) => p.method !== "QRIS")) c.addIssue({ code: "custom", path: ["payments"], message: "Pembayaran gateway hanya untuk QRIS" });
   if (v.redeemPoints > 0 && !v.customerId) c.addIssue({ code: "custom", path: ["redeemPoints"], message: "Pilih pelanggan untuk menukar poin" });
 });
 
