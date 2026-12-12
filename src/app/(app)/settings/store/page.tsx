@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Forbidden } from "@/components/shared/forbidden";
 import { StoreSettingsForm } from "./store-settings-form";
 
-export const metadata: Metadata = { title: "Toko & Outlet" };
+export const metadata: Metadata = { title: "Pengaturan Toko" };
 
 export default async function StoreSettingsPage() {
   const ctx = await requireContext();
@@ -13,7 +13,7 @@ export default async function StoreSettingsPage() {
   const { tenant, outlet } = await getStoreSettings(ctx);
   return (
     <div className="grid gap-6">
-      <PageHeader title="Toko & Outlet" description={`Profil usaha dan pengaturan outlet ${outlet.name} (${outlet.code}).`} />
+      <PageHeader title="Pengaturan Toko" description={`Profil usaha dan pengaturan outlet ${outlet.name} (${outlet.code}).`} />
       <StoreSettingsForm
         canEdit={can(ctx, "settings.manage")}
         defaults={{

@@ -41,7 +41,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="border-t border-sidebar-border px-5 py-3 text-xs text-sidebar-muted">
             <div className="truncate font-medium text-sidebar-foreground">{ctx.tenantName}</div>
-            <div>Fase 3 · Manajemen Bisnis</div>
+            <div>Fase 4 · Fitur Lanjutan</div>
           </div>
         </div>
       </aside>

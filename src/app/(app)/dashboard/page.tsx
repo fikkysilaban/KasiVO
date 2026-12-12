@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BanknoteIcon, PackageIcon, ReceiptIcon, ShoppingBasketIcon, TrendingUpIcon, TriangleAlertIcon } from "lucide-react";
 import { redirect } from "next/navigation";
 import { requireContext, can } from "@/lib/session";
@@ -44,6 +45,27 @@ export default async function DashboardPage() {
         <StatCard label="Rata-rata per transaksi" value={formatRupiah(d.kpi.averageBasket)} icon={ShoppingBasketIcon} delta={{ pct: d.vsYesterday.averageBasket, label: "vs kemarin" }} />
       </div>
 
+      {d.outletsToday.length > 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Semua outlet hari ini</CardTitle>
+            <CardDescription>
+              Total {formatRupiah(d.outletsToday.reduce((a, o) => a + Number(o.netSales), 0))} dari {d.outletsToday.reduce((a, o) => a + o.transactions, 0)} transaksi ·{" "}
+              <Link href="/reports?tab=outlets" className="underline">Bandingkan di laporan</Link>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {d.outletsToday.map((o) => (
+              <div key={o.id} className="rounded-lg border p-3">
+                <div className="truncate text-sm text-muted-foreground">{o.name}</div>
+                <div className="text-lg font-semibold tabular-nums">{formatRupiah(o.netSales)}</div>
+                <div className="text-xs text-muted-foreground">{o.transactions} transaksi</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader>
@@ -83,6 +105,27 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {d.outletsToday.length > 1 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Semua outlet hari ini</CardTitle>
+            <CardDescription>
+              Total {formatRupiah(d.outletsToday.reduce((a, o) => a + Number(o.netSales), 0))} dari {d.outletsToday.reduce((a, o) => a + o.transactions, 0)} transaksi ·{" "}
+              <Link href="/reports?tab=outlets" className="underline">Bandingkan di laporan</Link>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {d.outletsToday.map((o) => (
+              <div key={o.id} className="rounded-lg border p-3">
+                <div className="truncate text-sm text-muted-foreground">{o.name}</div>
+                <div className="text-lg font-semibold tabular-nums">{formatRupiah(o.netSales)}</div>
+                <div className="text-xs text-muted-foreground">{o.transactions} transaksi</div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 xl:grid-cols-3">
         <Card className="xl:col-span-2">

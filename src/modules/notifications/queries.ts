@@ -25,6 +25,12 @@ export async function getNotifications(ctx: AppContext): Promise<Notice[]> {
       if (low) out.push({ key: "stock-low", tone: "warning", title: `${low} produk stok menipis`, detail: "Di bawah batas minimum. Buat PO atau catat stok masuk.", href: "/inventory?filter=low" });
     })());
   }
+  if (ctx.permissions.has("inventory.manage")) {
+    tasks.push((async () => {
+      const n = await prisma.stockTransfer.count({ where: { tenantId: ctx.tenantId, toOutletId: outlet.id, status: "SENT" } });
+      if (n) out.push({ key: "transfer-in", tone: "info", title: `${n} transfer stok menunggu diterima`, detail: "Cocokkan barang yang datang lalu terima transfernya.", href: "/transfers?direction=in&status=SENT" });
+    })());
+  }
   if (ctx.permissions.has("receivable.manage")) {
     tasks.push((async () => {
       const [row] = await prisma.$queryRaw<{ n: bigint }[]>`

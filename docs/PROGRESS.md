@@ -129,3 +129,17 @@ Order: products → inventory → POS checkout → receipts → transactions/ref
   Validation is all-or-nothing, but writes after validation are per product, not one transaction.
 - Notifications are in-app only (no email/WhatsApp yet).
 - `npm audit` warns about transitive deps of exceljs (unzipper/uuid/glob); no fix released upstream.
+
+## Phase 4: Advanced — in progress (started 2026-12-12)
+Order approved by Christin: multi-outlet → custom roles + 2FA → loyalty points → barcode labels → subscriptions/billing
+(placeholder prices) → dynamic QRIS (each store connects its own Midtrans/Xendit account; KasiVO never holds money).
+
+### Multi-outlet (done)
+- Outlet management at `/settings/outlets` (settings.manage): add/edit, auto code OUTn (immutable, used in document numbers),
+  per-outlet tax and service charge, deactivate instead of delete (blocked for the last active outlet, open shifts,
+  transfers in transit).
+- Stock transfers at `/transfers` (inventory.manage): send = TRANSFER_OUT at the source immediately, numbered
+  `TRF/<outlet>/<date>/nnnn`, idempotent; receive in the destination outlet with actual quantities (shortfall recorded);
+  cancel while in transit returns stock. Average cost unchanged (cost is per variant).
+- "Per outlet" report tab and "Semua outlet hari ini" dashboard card when a member sees more than one outlet;
+  bell notice for transfers waiting to be received.

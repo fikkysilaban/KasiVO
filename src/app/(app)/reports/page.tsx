@@ -38,7 +38,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
 
   return (
     <div className="grid min-w-0 gap-6">
-      <PageHeader title="Laporan" description={`${p.meta.outletLabel} · ${doc.period}`}
+      <PageHeader title="Laporan" description={`${doc.outletLabel} · ${doc.period}`}
         actions={canExport && (
           <>
             <Button variant="outline" asChild><a href={`/reports/export?${q({ format: "xlsx" })}`}><FileSpreadsheetIcon /> Excel</a></Button>

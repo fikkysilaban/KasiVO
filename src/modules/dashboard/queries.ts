@@ -93,7 +93,17 @@ export async function getDashboard(ctx: AppContext, days = 7) {
       reorderPoint: s.reorderPoint.toString(),
     }));
 
+  // Multi-outlet: today's net sales per outlet the member can see (each in its own timezone).
+  const outletsToday = ctx.outlets.length > 1
+    ? await Promise.all(ctx.outlets.map(async (o) => {
+        const d = iso(businessDate(new Date(), o.timezone));
+        const s = await salesSummary(ctx, { from: d, to: d, outletIds: [o.id] });
+        return { id: o.id, name: o.name, netSales: s.netSales, transactions: s.transactions };
+      }))
+    : [];
+
   return {
+    outletsToday,
     outletName: outlet.name,
     timezone: outlet.timezone,
     // Same definitions as the Laporan page, compared with yesterday.

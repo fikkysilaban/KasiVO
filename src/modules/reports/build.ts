@@ -11,6 +11,7 @@ import {
 
 export const REPORT_TABS = {
   summary: "Ringkasan & laba rugi",
+  outlets: "Per outlet",
   products: "Per produk",
   categories: "Per kategori",
   payments: "Metode pembayaran",
@@ -117,6 +118,35 @@ export async function buildReport(ctx: AppContext, tab: ReportTab, range: Report
           rows,
           total: totalRow(rows, ["received", "refunded", "net"], { method: "Total" }),
           note: "Berdasarkan tanggal uang diterima, termasuk pelunasan piutang.",
+        }],
+      };
+    }
+    case "outlets": {
+      // Always every outlet the member can see, whatever the outlet filter says.
+      const outlets = ctx.outlets;
+      const sums = await Promise.all(outlets.map((o) => salesSummary(ctx, { ...range, outletIds: [o.id] })));
+      const rows = outlets.map((o, i) => ({
+        outlet: o.name, transactions: sums[i].transactions, netSales: sums[i].netSales, grossProfit: sums[i].grossProfit,
+        expenses: sums[i].expenses, netProfit: sums[i].netProfit,
+        averageBasket: sums[i].transactions ? money(sums[i].netSales).dividedBy(sums[i].transactions).toFixed(0) : "0",
+      }));
+      const total = totalRow(rows, ["netSales", "grossProfit", "expenses", "netProfit"], { outlet: "Total" });
+      total.transactions = rows.reduce((a, r) => a + r.transactions, 0);
+      return {
+        ...base, outletLabel: "Semua outlet",
+        kpis: [
+          { label: "Penjualan bersih semua outlet", value: String(total.netSales), type: "money", hint: `${outlets.length} outlet` },
+          { label: "Laba bersih semua outlet", value: String(total.netProfit), type: "money" },
+        ],
+        tables: [{
+          title: "Perbandingan outlet",
+          columns: [
+            { key: "outlet", label: "Outlet", type: "text" }, { key: "transactions", label: "Transaksi", type: "number" },
+            { key: "netSales", label: "Penjualan bersih", type: "money" }, { key: "averageBasket", label: "Rata-rata/transaksi", type: "money" },
+            { key: "grossProfit", label: "Laba kotor", type: "money" }, { key: "expenses", label: "Biaya", type: "money" }, { key: "netProfit", label: "Laba bersih", type: "money" },
+          ],
+          rows,
+          total,
         }],
       };
     }

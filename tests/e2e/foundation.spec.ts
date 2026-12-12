@@ -38,7 +38,7 @@ test("register, manage users, enforce permissions", async ({ page }) => {
   await page.screenshot({ path: "test-results/users.png", fullPage: true });
 
   // Store settings: enable PB1 10%
-  await page.getByRole("link", { name: "Toko & Outlet" }).click();
+  await page.getByRole("link", { name: "Pengaturan Toko" }).click();
   await page.getByLabel("Perhitungan pajak").selectOption("EXCLUSIVE");
   await page.getByLabel("Jenis pajak").selectOption("PB1");
   await page.getByLabel("Tarif pajak (%)").fill("10");

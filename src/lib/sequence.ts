@@ -1,7 +1,7 @@
 import type { Prisma, SequenceType } from "@/generated/prisma/client";
 import { businessDate, compactDate } from "@/lib/time";
 
-const PREFIX: Record<SequenceType, string> = { SALE: "INV", REFUND: "RFD", PURCHASE_ORDER: "PO", STOCK_ADJUSTMENT: "ADJ" };
+const PREFIX: Record<SequenceType, string> = { SALE: "INV", REFUND: "RFD", PURCHASE_ORDER: "PO", STOCK_ADJUSTMENT: "ADJ", STOCK_TRANSFER: "TRF" };
 
 /**
  * Next document number for an outlet and business day, e.g. "ADJ/OUT1/20261210/0003".

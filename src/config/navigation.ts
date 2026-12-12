@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   BarChart3, Boxes, HandCoins, PackagePlus, Building2, ClipboardList, LayoutDashboard, Package, Receipt, ScrollText,
-  ShoppingCart, Truck, Users, UserRound, Wallet, Store,
+  ShoppingCart, Truck, ArrowLeftRight, MapPin, Users, UserRound, Wallet, Store,
 } from "lucide-react";
 import type { PermissionKey } from "@/lib/permissions";
 
@@ -39,6 +39,7 @@ export const NAVIGATION: NavGroup[] = [
       { title: "Produk", href: "/products", ready: true, icon: Package, permission: "product.view", phase: 2 },
       { title: "Inventori", href: "/inventory", ready: true, icon: Boxes, permission: "inventory.view", phase: 2 },
       { title: "Pembelian (PO)", href: "/purchase-orders", ready: true, icon: PackagePlus, permission: "purchase.manage", phase: 3 },
+      { title: "Transfer Stok", href: "/transfers", ready: true, icon: ArrowLeftRight, permission: "inventory.view", phase: 4 },
     ],
   },
   {
@@ -53,7 +54,8 @@ export const NAVIGATION: NavGroup[] = [
   {
     title: "Pengaturan",
     items: [
-      { title: "Toko & Outlet", href: "/settings/store", ready: true, icon: Store, permission: "settings.view", phase: 1 },
+      { title: "Pengaturan Toko", href: "/settings/store", ready: true, icon: Store, permission: "settings.view", phase: 1 },
+      { title: "Outlet", href: "/settings/outlets", ready: true, icon: MapPin, permission: "settings.view", phase: 4 },
       { title: "Karyawan & Akses", href: "/settings/users", ready: true, icon: Users, permission: "employee.manage", phase: 1 },
       { title: "Log Aktivitas", href: "/settings/audit-log", ready: true, icon: ScrollText, permission: "audit.view", phase: 1 },
       { title: "Langganan", href: "/settings/billing", icon: Building2, permission: "billing.manage", phase: 4 },
