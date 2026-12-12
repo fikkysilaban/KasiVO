@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins";
 import { prisma } from "./db";
 
 /**
@@ -48,7 +49,11 @@ export const auth = betterAuth({
       isPlatformAdmin: { type: "boolean", defaultValue: false, input: false },
     },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    // Optional two-step verification with an authenticator app + one-time backup codes (Phase 4).
+    twoFactor({ issuer: "KasiVO", backupCodeOptions: { amount: 8 } }),
+    nextCookies(),
+  ],
 });
 
 export type AuthSession = typeof auth.$Infer.Session;

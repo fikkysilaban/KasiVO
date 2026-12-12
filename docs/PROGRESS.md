@@ -143,3 +143,11 @@ Order approved by Christin: multi-outlet → custom roles + 2FA → loyalty poin
   cancel while in transit returns stock. Average cost unchanged (cost is per variant).
 - "Per outlet" report tab and "Semua outlet hari ini" dashboard card when a member sees more than one outlet;
   bell notice for transfers waiting to be received.
+
+### Custom roles + 2FA (done)
+- `/settings/roles` (employee.manage): system roles read-only, copy one into a custom role, edit/delete custom roles
+  (delete blocked while assigned). No privilege escalation: a member can only grant permissions they hold, and only
+  give roles whose permissions they hold (Owner exempt). Audited `role.*`.
+- Two-step verification with Better Auth `twoFactor` plugin: TOTP via authenticator app (QR + manual key), 8 one-time
+  backup codes, "trust this device 30 days", `/login/verify` step after the password. Enable/disable in Akun Saya with the
+  password; audited `user.2fa.*`. Owners/Admins without 2FA get a bell reminder. Optional for everyone (not enforced).

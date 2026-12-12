@@ -29,11 +29,13 @@ export function LoginForm() {
     setError(null);
     start(async () => {
       // Goes through /api/auth so Better Auth's rate limit applies (5 attempts/minute).
-      const { error } = await authClient.signIn.email({ email, password });
+      const { data, error } = await authClient.signIn.email({ email, password });
       if (error) {
         setError(error.status === 429 ? "Terlalu banyak percobaan. Coba lagi sebentar lagi." : "Email atau kata sandi salah");
         return;
       }
+      // 2FA accounts: the client plugin moves to /login/verify.
+      if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) return;
       router.replace(safeNext(params.get("next")));
       router.refresh();
     });

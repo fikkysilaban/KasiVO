@@ -9,10 +9,13 @@ import type { createMemberSchema, memberPinSchema, memberProfileSchema, ownPinSc
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
 async function assertRoleAndOutlets(tx: Tx, ctx: AppContext, roleId: string, outletIds: string[]) {
-  const role = await tx.role.findFirst({ where: { id: roleId, tenantId: ctx.tenantId } });
+  const role = await tx.role.findFirst({ where: { id: roleId, tenantId: ctx.tenantId }, include: { permissions: { select: { permissionKey: true } } } });
   if (!role) throw new UserError("Peran tidak ditemukan");
   // Only an Owner can create or promote another Owner.
   if (role.key === "owner" && ctx.roleKey !== "owner") throw new UserError("Hanya Pemilik yang dapat memberi peran Pemilik");
+  // No privilege escalation: a role may only be given by someone who holds all of its permissions.
+  if (ctx.roleKey !== "owner" && role.permissions.some((p) => !ctx.permissions.has(p.permissionKey)))
+    throw new UserError("Anda tidak bisa memberi peran yang izinnya melebihi izin Anda sendiri");
   if (outletIds.length) {
     const n = await tx.outlet.count({ where: { tenantId: ctx.tenantId, id: { in: outletIds }, deletedAt: null } });
     if (n !== new Set(outletIds).size) throw new UserError("Outlet tidak valid");

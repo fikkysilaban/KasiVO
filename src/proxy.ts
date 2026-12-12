@@ -9,7 +9,7 @@ import { getSessionCookie } from "better-auth/cookies";
 export function proxy(request: NextRequest) {
   const hasSession = Boolean(getSessionCookie(request));
   const { pathname } = request.nextUrl;
-  const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isAuthPage = pathname === "/login" || pathname === "/register" || pathname === "/login/verify";
   // Public receipt links (/r/<token>) are shared with customers and need no login.
   if (pathname.startsWith("/r/")) return NextResponse.next();
 

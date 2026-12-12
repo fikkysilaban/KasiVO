@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { toActionError, type ActionState } from "@/lib/action";
 import { requireContext, requirePermission } from "@/lib/session";
+import { prisma } from "@/lib/db";
 import { createMemberSchema, formToObject, memberPinSchema, memberProfileSchema, ownPinSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
 import { createMember, resetMemberPassword, setMemberActive, setMemberPin, setOwnPin, updateMember, updateMemberProfile } from "./service";
 
@@ -84,4 +85,14 @@ export async function setOwnPinAction(_prev: ActionState, formData: FormData): P
   } catch (err) {
     return toActionError(err);
   }
+}
+
+/** Audit entry after the browser turned 2FA on or off through Better Auth; the state is read from the database, not trusted from the client. */
+export async function recordTwoFactorAction(): Promise<void> {
+  const ctx = await requireContext();
+  const u = await prisma.user.findUnique({ where: { id: ctx.userId }, select: { twoFactorEnabled: true } });
+  await prisma.auditLog.create({
+    data: { tenantId: ctx.tenantId, actorId: ctx.membershipId, actorUserId: ctx.userId, action: u?.twoFactorEnabled ? "user.2fa.enable" : "user.2fa.disable", entityType: "User", entityId: ctx.userId },
+  });
+  revalidatePath("/", "layout");
 }

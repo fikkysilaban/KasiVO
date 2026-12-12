@@ -14,7 +14,7 @@ test("import products from CSV, export them, see the low-stock notice", async ({
   await page.getByRole("button", { name: "Daftar dan mulai" }).click();
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByText("Pendapatan hari ini")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Notifikasi", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Notifikasi (1)" })).toBeVisible();
 
   await page.goto("/products");
   await page.getByRole("link", { name: "Impor" }).click();
@@ -42,7 +42,7 @@ test("import products from CSV, export them, see the low-stock notice", async ({
   expect((await exp).suggestedFilename()).toMatch(/^KasiVO-produk-\d{4}-\d{2}-\d{2}\.xlsx$/);
 
   await page.reload();
-  await page.getByRole("button", { name: "Notifikasi (1)" }).click();
+  await page.getByRole("button", { name: "Notifikasi (2)" }).click();
   await expect(page.getByText("1 produk stok menipis")).toBeVisible();
   await page.screenshot({ path: "test-results/transfer.png" });
 });

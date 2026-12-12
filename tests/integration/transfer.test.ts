@@ -95,14 +95,16 @@ describe("product import/export", () => {
 
 describe("notifications", () => {
   it("flags low and empty stock and clears when restocked", async () => {
-    expect((await getNotifications(owner)).map((n) => n.key)).toEqual([]);
+    const keys = async () => (await getNotifications(owner)).map((n) => n.key).filter((k) => k !== "2fa-off");
+    expect((await getNotifications(owner)).map((n) => n.key)).toEqual(["2fa-off"]);
+    expect(await keys()).toEqual([]);
     const v = await prisma.productVariant.findFirstOrThrow({ where: { tenantId, sku: "GULA-1KG" } });
     await prisma.stockLevel.updateMany({ where: { variantId: v.id }, data: { quantity: 3 } });
-    const low = await getNotifications(owner);
+    const low = (await getNotifications(owner)).filter((n) => n.key !== "2fa-off");
     expect(low.map((n) => [n.key, n.title])).toEqual([["stock-low", "1 produk stok menipis"]]);
     await prisma.stockLevel.updateMany({ where: { variantId: v.id }, data: { quantity: 0 } });
     expect((await getNotifications(owner))[0]).toMatchObject({ key: "stock-out", detail: "Gula Pasir 1kg" });
-    const cashier = { ...owner, permissions: new Set<string>(["pos.sale.create"]) };
+    const cashier = { ...owner, roleKey: "cashier", permissions: new Set<string>(["pos.sale.create"]) };
     expect(await getNotifications(cashier)).toEqual([]);
   });
 });

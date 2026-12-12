@@ -48,6 +48,12 @@ export async function getNotifications(ctx: AppContext): Promise<Notice[]> {
       if (n) out.push({ key: "po-late", tone: "info", title: `${n} PO melewati perkiraan tiba`, detail: "Cek ke pemasok atau catat penerimaan barang.", href: "/purchase-orders?status=ORDERED" });
     })());
   }
+  if (ctx.roleKey === "owner" || ctx.roleKey === "admin") {
+    tasks.push((async () => {
+      const u = await prisma.user.findUnique({ where: { id: ctx.userId }, select: { twoFactorEnabled: true } });
+      if (!u?.twoFactorEnabled) out.push({ key: "2fa-off", tone: "info", title: "Amankan akun dengan verifikasi 2 langkah", detail: "Disarankan untuk Pemilik dan Admin.", href: "/profile" });
+    })());
+  }
   await Promise.all(tasks);
   const order = { destructive: 0, warning: 1, info: 2 };
   return out.sort((a, b) => order[a.tone] - order[b.tone]);

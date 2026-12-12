@@ -839,20 +839,22 @@ model AuditLog {
 // ─────────────────── Better Auth core tables (generated, then extended) ───────────────────
 
 model User {
-  id              String    @id
-  name            String
-  email           String
-  emailVerified   Boolean   @default(false)
-  image           String?
-  status          String    @default("ACTIVE") // ACTIVE | INVITED | DISABLED
-  isPlatformAdmin Boolean   @default(false)
-  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
-  deletedAt       DateTime? @db.Timestamptz(6)
+  id               String    @id
+  name             String
+  email            String
+  emailVerified    Boolean   @default(false)
+  image            String?
+  status           String    @default("ACTIVE") // ACTIVE | INVITED | DISABLED
+  isPlatformAdmin  Boolean   @default(false)
+  twoFactorEnabled Boolean?  @default(false)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+  deletedAt        DateTime? @db.Timestamptz(6)
 
   sessions    Session[]
   accounts    Account[]
   memberships Membership[]
+  twoFactors  TwoFactor[]
 
   @@unique([email])
   @@map("user")
@@ -966,4 +968,20 @@ model StockTransferItem {
   variant  ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
 
   @@index([transferId])
+}
+
+// Better Auth two-factor plugin (TOTP + backup codes), Phase 4.
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime? @db.Timestamptz(6)
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([secret])
+  @@index([userId])
+  @@map("twoFactor")
 }
