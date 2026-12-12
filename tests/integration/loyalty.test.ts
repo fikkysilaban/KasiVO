@@ -1,4 +1,5 @@
 /** Loyalty points (Phase 4): earn, redeem as discount, reverse on void and refund, manual adjustment. */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -35,7 +36,7 @@ beforeAll(async () => {
   owner = {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId, tenantName: "Kopi Poin", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
   const id = (await createProduct(owner, productSchema.parse({ name: "Kopi Susu", unit: "cup", status: "ACTIVE", variants: [{ values: [], sellingPrice: "25000", costPrice: "8000" }] })))!;
   kopi = (await prisma.productVariant.findFirstOrThrow({ where: { productId: id } })).id;

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { getNotifications } from "@/modules/notifications/queries";
 import type { AppContext } from "@/lib/session";
+import { BillingBanner } from "@/components/layout/billing-banner";
 
 async function Notifications({ ctx }: { ctx: AppContext }) {
   return <NotificationBell notices={await getNotifications(ctx)} />;
@@ -55,6 +56,7 @@ async function AppShell({ children }: { children: React.ReactNode }) {
             <UserMenu name={ctx.userName} email={ctx.email} roleName={ctx.roleName} />
           </div>
         </header>
+        <BillingBanner billing={ctx.billing} canManage={ctx.permissions.has("billing.manage")} />
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
     </div>

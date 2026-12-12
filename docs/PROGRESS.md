@@ -166,3 +166,13 @@ Order approved by Christin: multi-outlet → custom roles + 2FA → loyalty poin
   layout 50×30 mm or 38×25 mm label printer, or A4 3×8 sheet; optional price. Opens `/print/labels` (outside the app
   shell) which auto-opens the print dialog. Valid EAN-13 barcodes print as EAN-13, everything else (or the SKU when
   there is no barcode) as Code 128, rendered as SVG with bwip-js on the server.
+
+### Subscriptions & billing (done, placeholder prices)
+- Plans in `src/modules/billing/plans.ts` (prices are placeholders, change only there): Basic Rp99.000 (1 outlet, 3 users, 500 products), Pro Rp249.000 (3/10/5.000), Bisnis Rp499.000 (10/30/unlimited). Yearly = 10× monthly.
+- New businesses get a 14-day Pro trial; the migration gave every existing business a fresh 14-day trial. Demo businesses get a long Bisnis period.
+- Limits enforced on the server (subscription row locked) when creating/reactivating outlets and users, creating/unarchiving products, and importing products (checked up front). Data above a limit after a downgrade is never touched; buying a plan the current usage does not fit is refused with the reason.
+- Access rules (`access.ts`, evaluated per request, no cron): trial → read-only at its end; paid → 3-day grace with a banner, then read-only. Safety: while no billing gateway is configured, nobody is locked (banner only), so a business is never locked without a way to pay. Read-only = `requirePermission` refuses every permission except `*.view`, `report.export`, `billing.manage`. Nothing is deleted. Banner on every page when the trial has ≤3 days, in grace, or expired.
+- Page /settings/billing (owner only): current plan, usage bars, plan picker (monthly/yearly), invoice history with Bayar / Cek status / Batalkan.
+- Payment: provider adapter (`provider.ts`), Xendit Invoice API implemented, enabled by env (`KASIVO_BILLING_PROVIDER=xendit`, `XENDIT_SECRET_KEY`, `XENDIT_CALLBACK_TOKEN`). Webhook `/api/webhooks/billing/xendit` checks the callback token, then re-reads the invoice from Xendit before applying it (forged bodies cannot activate a plan); idempotent; underpayment ignored; a paid-after-cancel invoice still activates. Same-plan early renewal extends from the current end; plan change converts unused time at the monthly price ratio.
+- Tests: unit `billing/__tests__/access.test.ts`, integration `tests/integration/billing.test.ts`, e2e `tests/e2e/billing.spec.ts` with a local Xendit mock (`tests/e2e/support/xendit-mock.ts`; start the app with the mock env vars listed there).
+- Limitations: no gateway keys in Vercel yet, so the page shows "Pembayaran online belum aktif"; no tax invoice (faktur) PDF; no automatic recurring charge (owner pays each period); no reminder email before expiry.

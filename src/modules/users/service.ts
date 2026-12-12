@@ -5,6 +5,7 @@ import type { AppContext } from "@/lib/session";
 import { createCredentialUser, TX_OPTIONS } from "@/modules/tenancy/service";
 import type { z } from "zod";
 import type { createMemberSchema, memberPinSchema, memberProfileSchema, ownPinSchema, resetPasswordSchema, updateMemberSchema } from "./schemas";
+import { assertWithinLimit } from "@/modules/billing/service";
 
 type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 
@@ -52,6 +53,7 @@ function audit(tx: Tx, ctx: AppContext, action: string, entityId: string, before
 export async function createMember(ctx: AppContext, input: z.infer<typeof createMemberSchema>) {
   const passwordHash = await hashPassword(input.password);
   return prisma.$transaction(async (tx) => {
+    await assertWithinLimit(tx, ctx.tenantId, "users");
     const role = await assertRoleAndOutlets(tx, ctx, input.roleId, input.allOutlets ? [] : input.outletIds);
     const userId = await createCredentialUser(tx, { name: input.name, email: input.email, passwordHash });
     const m = await tx.membership.create({
@@ -95,6 +97,7 @@ export async function setMemberActive(ctx: AppContext, membershipId: string, act
   return prisma.$transaction(async (tx) => {
     const m = await loadMember(tx, ctx, membershipId);
     if (m.id === ctx.membershipId) throw new UserError("Anda tidak dapat menonaktifkan akun sendiri");
+    if (active && !m.isActive) await assertWithinLimit(tx, ctx.tenantId, "users");
     await tx.membership.update({ where: { id: m.id }, data: { isActive: active } });
     if (!active) await tx.session.deleteMany({ where: { userId: m.userId } });
     await audit(tx, ctx, active ? "user.activate" : "user.deactivate", m.id, { isActive: m.isActive }, { isActive: active });

@@ -1,4 +1,5 @@
 /** Products module: create/update with variants, price history, tenant scoping (PROD-01..12). */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -22,7 +23,7 @@ async function makeCtx(name: string, role: SystemRoleKey = "owner"): Promise<App
   return {
     userId: r.userId, userName: name, email: "", membershipId: r.membershipId, tenantId: r.tenantId, tenantName: name, isDemo: false,
     roleKey: role, roleName: role, permissions: new Set<string>(SYSTEM_ROLES[role].permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
 }
 

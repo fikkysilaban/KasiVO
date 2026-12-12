@@ -1,4 +1,5 @@
 /** Inventory: movements ledger, weighted average cost, stock out guard, stock count, concurrency (INV-01..06). */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,7 +31,7 @@ beforeAll(async () => {
   ctx = {
     userId: r.userId, userName: "Stok", email: "", membershipId: r.membershipId, tenantId, tenantName: "Toko Stok", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
 });
 

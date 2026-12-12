@@ -164,6 +164,8 @@ model Tenant {
   auditLogs        AuditLog[]
   sequences        DocumentSequence[]
   stockTransfers   StockTransfer[]
+  subscription     Subscription?
+  billingInvoices  BillingInvoice[]
 }
 
 model TenantSetting {
@@ -1025,4 +1027,58 @@ model LoyaltyEntry {
 
   @@index([tenantId, customerId, createdAt])
   @@index([saleId])
+}
+
+// ───────────────────────── Subscriptions & billing (Phase 4) ─────────────────────────
+// Plans, prices and limits live in code (src/modules/billing/plans.ts) so they are easy to change.
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  CANCELLED
+}
+
+enum BillingInvoiceStatus {
+  PENDING
+  PAID
+  EXPIRED
+  CANCELLED
+}
+
+model Subscription {
+  id                 String             @id @default(cuid(2))
+  tenantId           String             @unique
+  planKey            String             @db.VarChar(30)
+  status             SubscriptionStatus @default(TRIALING)
+  currentPeriodStart DateTime           @db.Timestamptz(6)
+  currentPeriodEnd   DateTime           @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model BillingInvoice {
+  id          String               @id @default(cuid(2))
+  tenantId    String
+  number      String               @unique @db.VarChar(40)
+  planKey     String               @db.VarChar(30)
+  months      Int
+  amount      Decimal              @db.Decimal(14, 2)
+  status      BillingInvoiceStatus @default(PENDING)
+  provider    String?              @db.VarChar(20)
+  providerRef String?              @db.VarChar(120)
+  paymentUrl  String?
+  expiresAt   DateTime             @db.Timestamptz(6)
+  paidAt      DateTime?            @db.Timestamptz(6)
+  periodStart DateTime?            @db.Timestamptz(6)
+  periodEnd   DateTime?            @db.Timestamptz(6)
+  createdById String?
+  createdAt   DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerRef])
+  @@index([tenantId, createdAt])
 }

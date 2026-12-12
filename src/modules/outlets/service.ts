@@ -5,6 +5,7 @@ import type { AppContext } from "@/lib/session";
 import { Prisma } from "@/generated/prisma/client";
 import { TX_OPTIONS } from "@/modules/tenancy/service";
 import type { OutletInput } from "./schemas";
+import { assertWithinLimit } from "@/modules/billing/service";
 
 type Tx = Prisma.TransactionClient;
 
@@ -44,6 +45,7 @@ export async function saveOutlet(ctx: AppContext, input: OutletInput) {
         await audit(tx, ctx, "outlet.update", o.id, { before: pick(cur), after: pick(o) });
         return o;
       }
+      await assertWithinLimit(tx, ctx.tenantId, "outlets");
       const code = input.code ?? (await nextCode(tx, ctx.tenantId));
       const o = await tx.outlet.create({ data: { tenantId: ctx.tenantId, code, ...data } });
       // Members limited to specific outlets do not see the new outlet until it is granted; the creator gets it.
@@ -63,6 +65,7 @@ export async function setOutletActive(ctx: AppContext, id: string, active: boole
     const cur = await tx.outlet.findFirst({ where: { id, tenantId: ctx.tenantId, deletedAt: null } });
     if (!cur) throw new UserError("Outlet tidak ditemukan");
     if (cur.isActive === active) return cur;
+    if (active) await assertWithinLimit(tx, ctx.tenantId, "outlets");
     if (!active) {
       const others = await tx.outlet.count({ where: { tenantId: ctx.tenantId, deletedAt: null, isActive: true, id: { not: id } } });
       if (!others) throw new UserError("Minimal harus ada satu outlet aktif");

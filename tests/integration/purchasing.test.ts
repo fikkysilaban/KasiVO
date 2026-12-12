@@ -1,4 +1,5 @@
 /** Suppliers and purchase orders: BIZ-01, INV-06 (full and partial receive, average cost). */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ beforeAll(async () => {
   owner = {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId, tenantName: "Toko PO", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
   const mk = async (name: string, track: boolean) => {
     const id = (await createProduct(owner, productSchema.parse({ name, unit: "kg", status: "ACTIVE", ...(track ? { trackStock: "on" } : {}), variants: [{ values: [], sellingPrice: "15000", costPrice: "10000" }] })))!;

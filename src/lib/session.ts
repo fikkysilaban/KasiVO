@@ -7,6 +7,8 @@ import { prisma } from "./db";
 import { tenantDb } from "./tenant-db";
 import type { PermissionKey } from "./permissions";
 import { ForbiddenError } from "./errors";
+import { computeAccess, type AccessState } from "@/modules/billing/access";
+import { getBillingProvider } from "@/modules/billing/provider";
 
 export { ForbiddenError };
 
@@ -26,6 +28,8 @@ export type AppContext = {
   /** Outlets this member may act on. */
   outlets: { id: string; name: string; code: string; timezone: string }[];
   activeOutletId: string;
+  /** Subscription access (Phase 4). Read-only blocks every write permission on the server. */
+  billing: { state: AccessState; readOnly: boolean; planKey: string; planName: string; endsAt: Date; daysLeft: number; writableUntil: Date };
 };
 
 /** Resolves user, tenant, role, outlets and permissions on the server (AUTH-09). */
@@ -38,7 +42,7 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
     where: { userId: session.user.id, isActive: true, tenant: { status: { in: ["TRIAL", "ACTIVE"] } } },
     orderBy: { createdAt: "asc" },
     include: {
-      tenant: { select: { name: true, isDemo: true } },
+      tenant: { select: { name: true, isDemo: true, subscription: { select: { planKey: true, status: true, currentPeriodEnd: true } } } },
       role: { include: { permissions: { select: { permissionKey: true } } } },
       outlets: { select: { outletId: true } },
     },
@@ -73,6 +77,12 @@ export const getContext = cache(async (): Promise<AppContext | null> => {
     permissions: new Set(membership.role.permissions.map((p) => p.permissionKey)),
     outlets,
     activeOutletId,
+    billing: (() => {
+      const a = computeAccess(membership.tenant.subscription);
+      // Safety: never lock a business that has no way to pay (gateway not configured yet).
+      const readOnly = a.readOnly && getBillingProvider() !== null;
+      return { state: a.state, readOnly, planKey: a.plan.key, planName: a.plan.name, endsAt: a.endsAt, daysLeft: a.daysLeft, writableUntil: a.writableUntil };
+    })(),
   };
 });
 
@@ -92,5 +102,12 @@ export async function requirePermission(permission: PermissionKey): Promise<AppC
   const ctx = await getContext();
   if (!ctx) throw new ForbiddenError("Sesi berakhir, silakan masuk kembali");
   if (!can(ctx, permission)) throw new ForbiddenError();
+  if (ctx.billing.readOnly && !allowedWhileReadOnly(permission))
+    throw new ForbiddenError("Masa langganan berakhir. Data tetap aman dan bisa dilihat, tetapi perubahan dikunci sampai langganan diperpanjang di menu Langganan.");
   return ctx;
+}
+
+/** Reading, exporting and paying stay available when the subscription has lapsed; nothing is ever deleted. */
+export function allowedWhileReadOnly(permission: PermissionKey): boolean {
+  return permission.includes(".view") || permission === "report.export" || permission === "billing.manage";
 }

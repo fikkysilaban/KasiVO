@@ -1,4 +1,5 @@
 /** Checkout and shifts: POS-09..11, POS-15, POS-16. */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -33,7 +34,7 @@ beforeAll(async () => {
   owner = {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId, tenantName: "Kafe Uji", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
   const cashierRole = await prisma.role.findFirstOrThrow({ where: { tenantId, key: "cashier" } });
   const cashierUser = await prisma.$transaction((tx) => createCredentialUser(tx, { name: "Kasir", email: `kasir-${tag}@test.kasivo.local`, passwordHash: "x" }));

@@ -59,7 +59,7 @@ export const NAVIGATION: NavGroup[] = [
       { title: "Karyawan & Akses", href: "/settings/users", ready: true, icon: Users, permission: "employee.manage", phase: 1 },
       { title: "Peran & Izin", href: "/settings/roles", ready: true, icon: ShieldCheck, permission: "employee.manage", phase: 4 },
       { title: "Log Aktivitas", href: "/settings/audit-log", ready: true, icon: ScrollText, permission: "audit.view", phase: 1 },
-      { title: "Langganan", href: "/settings/billing", icon: Building2, permission: "billing.manage", phase: 4 },
+      { title: "Langganan", href: "/settings/billing", ready: true, icon: Building2, permission: "billing.manage", phase: 4 },
     ],
   },
 ];

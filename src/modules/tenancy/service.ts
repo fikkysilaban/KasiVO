@@ -5,6 +5,7 @@ import { PERMISSIONS, SYSTEM_ROLES, type SystemRoleKey } from "@/lib/permissions
 import { UserError } from "@/lib/errors";
 import type { Prisma } from "@/generated/prisma/client";
 import type { RegisterBusinessInput } from "./schemas";
+import { startTrial } from "@/modules/billing/trial";
 
 type Tx = Prisma.TransactionClient;
 
@@ -85,6 +86,7 @@ export async function registerBusiness(input: RegisterBusinessInput, opts: { isD
     const outlet = await tx.outlet.create({
       data: { tenantId: tenant.id, code: "OUT1", name: input.outletName },
     });
+    await startTrial(tx, tenant.id, { isDemo: opts.isDemo });
     const roles = await createSystemRoles(tx, tenant.id);
     const membership = await tx.membership.create({
       data: { tenantId: tenant.id, userId, roleId: roles.owner, allOutlets: true },

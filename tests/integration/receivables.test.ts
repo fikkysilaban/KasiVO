@@ -1,4 +1,5 @@
 /** Bayar nanti (kasbon) and settlement: CUST-05, POS pay-later. */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -39,7 +40,7 @@ beforeAll(async () => {
   owner = {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId, tenantName: "Warung Kasbon", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
   const mkMember = async (role: SystemRoleKey) => {
     const roleRow = await prisma.role.findFirstOrThrow({ where: { tenantId, key: role } });

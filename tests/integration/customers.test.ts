@@ -1,4 +1,5 @@
 /** Customers: CUST-01..04 and customer on sale. */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -28,7 +29,7 @@ async function makeOwner(name: string): Promise<AppContext> {
   return {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId: r.tenantId, tenantName: name, isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
 }
 

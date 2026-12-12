@@ -1,4 +1,5 @@
 /** Product import/export (PROD-11) and stock notifications (SYS-04). */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes } from "node:crypto";
 import ExcelJS from "exceljs";
@@ -23,7 +24,7 @@ beforeAll(async () => {
   owner = {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId, tenantName: "Toko Impor", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
 });
 

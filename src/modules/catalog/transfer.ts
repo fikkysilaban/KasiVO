@@ -14,6 +14,7 @@ import { applyStockMovement } from "@/modules/inventory/service";
 import { quantityString, rupiahString } from "@/lib/zod-helpers";
 import { productSchema, UNITS } from "./schemas";
 import { createProduct } from "./service";
+import { assertWithinLimit } from "@/modules/billing/service";
 
 export const IMPORT_COLUMNS = [
   { key: "name", label: "Nama produk", hint: "Wajib" },
@@ -199,6 +200,10 @@ export async function importProducts(ctx: AppContext, file: File): Promise<Impor
     });
   });
   if (errors.length) return { created: 0, updated: 0, errors: errors.slice(0, 100) };
+
+  // Plan limit: check the whole file up front so an import never stops halfway.
+  const newCount = parsed.filter((p) => !(p.sku && bySku.has(p.sku))).length;
+  if (newCount) await prisma.$transaction((tx) => assertWithinLimit(tx, ctx.tenantId, "products", newCount));
 
   // Categories: reuse by name (case-insensitive), create the missing ones.
   const cats = await prisma.category.findMany({ where: { tenantId: ctx.tenantId, deletedAt: null }, select: { id: true, name: true } });

@@ -5,6 +5,7 @@ import type { AppContext } from "@/lib/session";
 import { Prisma } from "@/generated/prisma/client";
 import { TX_OPTIONS } from "@/modules/tenancy/service";
 import type { ProductInput } from "./schemas";
+import { assertWithinLimit } from "@/modules/billing/service";
 
 type Tx = Prisma.TransactionClient;
 
@@ -115,6 +116,7 @@ export async function createProduct(ctx: AppContext, input: ProductInput) {
   if (!ctx.permissions.has("product.cost.view")) input = { ...input, variants: input.variants.map((v) => ({ ...v, costPrice: "0.00" })) };
   try {
     return await prisma.$transaction(async (tx) => {
+      if (input.status !== "ARCHIVED") await assertWithinLimit(tx, ctx.tenantId, "products");
       const categoryId = await assertCategory(tx, ctx, input.categoryId);
       const product = await tx.product.create({
         data: {
@@ -258,6 +260,7 @@ export async function setProductStatus(ctx: AppContext, productId: string, statu
   return prisma.$transaction(async (tx) => {
     const cur = await tx.product.findFirst({ where: { id: productId, tenantId: ctx.tenantId, deletedAt: null } });
     if (!cur) throw new UserError("Produk tidak ditemukan");
+    if (cur.status === "ARCHIVED" && status !== "ARCHIVED") await assertWithinLimit(tx, ctx.tenantId, "products");
     await tx.product.update({ where: { id: cur.id }, data: { status } });
     await audit(tx, ctx, "product.status.update", "Product", cur.id, { status: cur.status }, { status });
   }, TX_OPTIONS);

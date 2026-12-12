@@ -1,4 +1,5 @@
 /** Multi-outlet (Phase 4): outlet management, stock transfers, per-outlet report. */
+import { TEST_BILLING } from "./billing-fixture";
 import "dotenv/config";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -37,7 +38,7 @@ beforeAll(async () => {
   owner = {
     userId: r.userId, userName: "Pemilik", email: "", membershipId: r.membershipId, tenantId, tenantName: "Toko Cabang", isDemo: false,
     roleKey: "owner", roleName: "Pemilik", permissions: new Set<string>(SYSTEM_ROLES.owner.permissions),
-    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id,
+    outlets: [{ id: outlet.id, name: outlet.name, code: outlet.code, timezone: outlet.timezone }], activeOutletId: outlet.id, billing: TEST_BILLING,
   };
   const id = (await createProduct(owner, productSchema.parse({ name: "Gula Pasir", unit: "kg", status: "ACTIVE", trackStock: "on", variants: [{ values: [], sellingPrice: "15000", costPrice: "10000" }] })))!;
   gula = (await prisma.productVariant.findFirstOrThrow({ where: { productId: id } })).id;
