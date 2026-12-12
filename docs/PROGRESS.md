@@ -160,3 +160,9 @@ Order approved by Christin: multi-outlet → custom roles + 2FA → loyalty poin
 - Void gives back redeemed points and takes earned points; refund takes back floor(refund / earnPer) up to what the sale
   earned; balances never go below zero (clamped). Immutable `LoyaltyEntry` ledger with balance; manual adjustment with
   reason (customer.manage) on the customer page; audited.
+
+### Barcode labels (done)
+- `/products/labels` (product.view): pick variants (any product), copies default to outlet stock (max 500 each),
+  layout 50×30 mm or 38×25 mm label printer, or A4 3×8 sheet; optional price. Opens `/print/labels` (outside the app
+  shell) which auto-opens the print dialog. Valid EAN-13 barcodes print as EAN-13, everything else (or the SKU when
+  there is no barcode) as Code 128, rendered as SVG with bwip-js on the server.

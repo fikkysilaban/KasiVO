@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import {
+  BarcodeIcon,
   DownloadIcon,
   PackageIcon,
   PlusIcon,
@@ -80,6 +81,11 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
         description={`${total} produk. Stok yang tampil adalah stok outlet ${outletName ?? "aktif"}.`}
         actions={
           <>
+            <Button variant="outline" asChild>
+              <Link href="/products/labels">
+                <BarcodeIcon /> Label
+              </Link>
+            </Button>
             <Button variant="outline" asChild>
               <a href="/products/export" download>
                 <DownloadIcon /> Ekspor
